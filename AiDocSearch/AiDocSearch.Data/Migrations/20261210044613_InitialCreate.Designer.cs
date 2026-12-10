@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace AiDocSearch.Data.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261210043702_SyncModelAfterMove")]
-    partial class SyncModelAfterMove
+    [Migration("20261210044613_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)

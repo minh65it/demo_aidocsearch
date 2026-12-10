@@ -1,6 +1,8 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
 var sql = builder.AddSqlServer("sql")
+    .WithImageTag("2025-latest")
+    .WithDataVolume()
     .WithLifetime(ContainerLifetime.Persistent);
 var db = sql.AddDatabase("DefaultConnection", "AiDocSearch");
 
@@ -20,3 +22,4 @@ builder.AddDotnetProject("AiDocSearchWorker", "../AiDocSearch.WorkerService/AiDo
     .WaitFor(api);
 
 builder.Build().Run();
+
