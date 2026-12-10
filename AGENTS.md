@@ -22,7 +22,7 @@ Solution: `AiDocSearch\AiDocSearch.slnx` (.NET 10, Aspire). Status: *current* = 
 | `AiDocSearch.Common` | DTOs, contracts, options classes only. No implementations or heavy dependencies. |
 | `AiDocSearch.Data` | EF Core `ApplicationDbContext`, entities/models, migrations, `AddDataServices` DI extension, connection/DB settings, design-time factory. |
 | `AiDocSearch.Services` | Query side: search, RAG orchestration, rank fusion, prompt building (currently a stub). |
-| `AiDocSearch.Ingestion` | `IDocumentExtractor` (txt/md; pdf/docx/xlsx planned), Markdown chunker, tokenizer, embedding service (`AddEmbeddingService`). |
+| `AiDocSearch.Ingestion` | `IDocumentExtractor` (txt, md, docx via OpenXML, xlsx via ClosedXML, pdf via PdfPig with Azure AI Document Intelligence fallback), Markdown chunker, tokenizer, embedding service (`AddEmbeddingService`). |
 | `AiDocSearch.WorkerService` | Hosts the ingestion pipeline: folder scan/watch, job processing. |
 | `AiDocSearch.API` | ASP.NET Core API: Identity (`/account`), search, chat (SSE), documents. References Data. |
 | `AiDocSearch.Web` + `.Web.Client` | Blazor UI. |
@@ -38,7 +38,7 @@ Solution: `AiDocSearch\AiDocSearch.slnx` (.NET 10, Aspire). Status: *current* = 
 ## Key decisions
 
 - **Extraction (hybrid):** local for txt/md/docx/xlsx; PDF via PdfPig first, falling back to Azure AI Document Intelligence for scanned/complex PDFs.
-- **Chunking:** 300â€“800 tokens with overlap, keeping the heading path as metadata.
+- **Chunking:** 300Ã¢â‚¬â€œ800 tokens with overlap, keeping the heading path as metadata.
 - **AI access:** `Microsoft.Extensions.AI` abstractions over `Azure.AI.OpenAI`, authenticated with managed identity / `DefaultAzureCredential`.
 - **Retrieval:** hybrid (vector + full-text) fused with Reciprocal Rank Fusion; a minimum similarity threshold drops weak matches; answers must cite source chunks.
 - **Chat:** streamed to clients via Server-Sent Events (SSE).
@@ -102,7 +102,9 @@ Also set `AzureOpenAI:EmbeddingDeployment` / `ChatDeployment` in appsettings if 
 
 EF tooling is a local tool (`AiDocSearch\.config\dotnet-tools.json`): `dotnet tool restore`, then run `dotnet ef ...` from `AiDocSearch\` with `--project AiDocSearch.Data --startup-project AiDocSearch.API`. Migrations were regenerated (InitialCreate); drop any older dev DB first (`dotnet ef database drop`).
 
-Database: LocalDB is SQL Server 2025 and supports `VECTOR`, but **not full-text** — the full-text index migration is a no-op there, so search is vector-only; the Aspire SQL 2025 container (`AppHost`) supports full-text (hybrid/RRF leg still to implement).
+Database: LocalDB is SQL Server 2025 and supports `VECTOR`, but **not full-text** â€” the full-text index migration is a no-op there, so search is vector-only; the Aspire SQL 2025 container (`AppHost`) supports full-text (hybrid/RRF leg still to implement).
 
 Phase 3 API: `POST /api/search`, `GET /api/documents`. Dev auth: `X-User-Id` header (Development only, `DevHeaderAuthenticationHandler`); production will use Entra ID JWT. Web has a `/search` page with a dev user selector.
 Migrations apply automatically when the API starts (always in Development; elsewhere set `Database:MigrateOnStartup=true`). The AppHost makes the Worker `WaitFor` the API, so it starts only after migrations ran. Manual `dotnet ef database update` is still available.
+
+Phase 4 extractors: `DocumentIntelligence:Mode` = `Never|Auto|Always` (default Auto: fall back to Document Intelligence when most PDF pages have little text or look table-heavy). Results are cached by content hash (`DocumentIntelligence:CacheFolder`, default temp), pages are counted in the `aidocsearch.docintel.pages` metric, and DI is skipped with a warning when the endpoint/key is a placeholder (REPLACE_ME_*) or empty; empty ApiKey uses DefaultAzureCredential.

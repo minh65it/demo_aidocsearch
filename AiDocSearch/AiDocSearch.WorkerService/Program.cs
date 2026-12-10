@@ -13,6 +13,7 @@ public class Program
 
         builder.Services.AddOptions<IngestionOptions>().BindConfiguration(IngestionOptions.SectionName);
         builder.Services.AddOptions<AzureOpenAIOptions>().BindConfiguration(AzureOpenAIOptions.SectionName);
+        builder.Services.AddOptions<DocumentIntelligenceOptions>().BindConfiguration(DocumentIntelligenceOptions.SectionName);
         builder.Services.AddDataServices(builder.Configuration);
         builder.Services.AddIngestion();
         builder.Services.AddHostedService<IngestionWorker>();

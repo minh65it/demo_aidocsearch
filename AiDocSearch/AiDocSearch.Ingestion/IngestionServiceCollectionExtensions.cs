@@ -11,6 +11,10 @@ public static class IngestionServiceCollectionExtensions
     {
         services.AddSingleton<IDocumentExtractor, PlainTextExtractor>();
         services.AddSingleton<IDocumentExtractor, MarkdownExtractor>();
+        services.AddSingleton<IDocumentExtractor, DocxExtractor>();
+        services.AddSingleton<IDocumentExtractor, XlsxExtractor>();
+        services.AddSingleton<IPdfLayoutAnalyzer, DocumentIntelligenceService>();
+        services.AddSingleton<IDocumentExtractor, PdfExtractor>();
         services.AddSingleton<DocumentExtractorRouter>();
         services.AddSingleton<ITokenCounter, TiktokenTokenCounter>();
         services.AddSingleton<IChunker, MarkdownChunker>();
