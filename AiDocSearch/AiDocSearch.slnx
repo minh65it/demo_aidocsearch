@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="AiDocSearch.API/AiDocSearch.API.csproj" />
+  <Project Path="AiDocSearch.AppHost/AiDocSearch.AppHost.csproj" />
+  <Project Path="AiDocSearch.Common/AiDocSearch.Common.csproj" />
+  <Project Path="AiDocSearch.Data/AiDocSearch.Data.csproj" />
+  <Project Path="AiDocSearch.ServiceDefaults/AiDocSearch.ServiceDefaults.csproj" />
+  <Project Path="AiDocSearch.Services/AiDocSearch.Services.csproj" />
+  <Project Path="AiDocSearch.Web/AiDocSearch.Web.Client/AiDocSearch.Web.Client.csproj" />
+  <Project Path="AiDocSearch.Web/AiDocSearch.Web/AiDocSearch.Web.csproj" />
+  <Project Path="AiDocSearch.WorkerService/AiDocSearch.WorkerService.csproj" />
+</Solution>

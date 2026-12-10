@@ -1,0 +1,36 @@
+@page "/Account/Manage"
+
+@using AiDocSearch.Web.Services
+
+@inject AccountApiClient Api
+@inject NavigationManager NavigationManager
+
+<PageTitle>Profile</PageTitle>
+
+<h3>Profile</h3>
+<StatusMessage />
+
+<div class="row">
+    <div class="col-xl-6">
+        <div class="form-floating mb-3">
+            <input type="text" value="@email" id="username" class="form-control" disabled />
+            <label for="username" class="form-label">Username</label>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string? email;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var info = await Api.GetUserInfoAsync();
+        if (info is null)
+        {
+            NavigationManager.NavigateTo("Account/Login", forceLoad: true);
+            return;
+        }
+
+        email = info.Email;
+    }
+}

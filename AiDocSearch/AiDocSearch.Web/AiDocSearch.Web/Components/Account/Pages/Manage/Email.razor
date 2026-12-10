@@ -1,0 +1,69 @@
+@page "/Account/Manage/Email"
+
+@using System.ComponentModel.DataAnnotations
+@using AiDocSearch.Common.Account
+@using AiDocSearch.Web.Services
+
+@inject AccountApiClient Api
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>Manage email</PageTitle>
+
+<h3>Manage email</h3>
+
+<StatusMessage Message="@message" />
+<div class="row">
+    <div class="col-xl-6">
+        <EditForm Model="Input" FormName="change-email" OnValidSubmit="OnValidSubmitAsync" method="post">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert" />
+            <div class="form-floating mb-3">
+                <input type="text" value="@email" id="email" class="form-control" placeholder="Enter your email" disabled />
+                <label for="email" class="form-label">Email</label>
+            </div>
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="Input.NewEmail" id="Input.NewEmail" class="form-control" autocomplete="email" aria-required="true" placeholder="Enter a new email" />
+                <label for="Input.NewEmail" class="form-label">New email</label>
+                <ValidationMessage For="() => Input.NewEmail" class="text-danger" />
+            </div>
+            <button type="submit" class="w-100 btn btn-lg btn-primary">Change email</button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private string? email;
+    private string? message;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "change-email")]
+    private InputModel Input { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        email = (await Api.GetUserInfoAsync())?.Email;
+    }
+
+    private async Task OnValidSubmitAsync()
+    {
+        var result = await Api.UpdateUserInfoAsync(new UpdateUserInfoRequest(Input.NewEmail, null, null));
+        if (!result.Succeeded)
+        {
+            message = $"Error: {string.Join(", ", result.Errors)}";
+            return;
+        }
+
+        RedirectManager.RedirectToCurrentPageWithStatus("Your email has been changed. Log in again to refresh your session.", HttpContext);
+    }
+
+    private sealed class InputModel
+    {
+        [Required]
+        [EmailAddress]
+        [Display(Name = "New email")]
+        public string NewEmail { get; set; } = "";
+    }
+}
