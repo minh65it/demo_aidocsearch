@@ -22,11 +22,11 @@ Solution: `AiDocSearch\AiDocSearch.slnx` (.NET 10, Aspire). Status: *current* = 
 | `AiDocSearch.Common` | DTOs, contracts, options classes only. No implementations or heavy dependencies. |
 | `AiDocSearch.Data` | EF Core `ApplicationDbContext`, entities/models, migrations, `AddDataServices` DI extension, connection/DB settings, design-time factory. |
 | `AiDocSearch.Services` | Query side: search, RAG orchestration, rank fusion, prompt building (currently a stub). |
-| `AiDocSearch.Ingestion` *(planned)* | `IDocumentExtractor` implementations, Markdown normalizer, chunkers, tokenizer. |
+| `AiDocSearch.Ingestion` | `IDocumentExtractor` (txt/md; pdf/docx/xlsx planned), Markdown chunker, tokenizer, embedding service (`AddEmbeddingService`). |
 | `AiDocSearch.WorkerService` | Hosts the ingestion pipeline: folder scan/watch, job processing. |
 | `AiDocSearch.API` | ASP.NET Core API: Identity (`/account`), search, chat (SSE), documents. References Data. |
 | `AiDocSearch.Web` + `.Web.Client` | Blazor UI. |
-| `*.Tests` *(planned)* | xUnit: extractors, chunkers, retrieval, isolation. |
+| `AiDocSearch.Ingestion.Tests`, `AiDocSearch.Services.Tests` | xUnit: chunker, owner mapping, change detection; owner-isolation test against real SQL (LocalDB `AiDocSearchTests`, or env `AIDOCSEARCH_TEST_CONNECTION`; skipped gracefully if unreachable). |
 
 **Dependency rules**
 - `Common` references nothing in the solution.
@@ -38,7 +38,7 @@ Solution: `AiDocSearch\AiDocSearch.slnx` (.NET 10, Aspire). Status: *current* = 
 ## Key decisions
 
 - **Extraction (hybrid):** local for txt/md/docx/xlsx; PDF via PdfPig first, falling back to Azure AI Document Intelligence for scanned/complex PDFs.
-- **Chunking:** 300–800 tokens with overlap, keeping the heading path as metadata.
+- **Chunking:** 300â€“800 tokens with overlap, keeping the heading path as metadata.
 - **AI access:** `Microsoft.Extensions.AI` abstractions over `Azure.AI.OpenAI`, authenticated with managed identity / `DefaultAzureCredential`.
 - **Retrieval:** hybrid (vector + full-text) fused with Reciprocal Rank Fusion; a minimum similarity threshold drops weak matches; answers must cite source chunks.
 - **Chat:** streamed to clients via Server-Sent Events (SSE).
@@ -83,3 +83,25 @@ Override the design-time connection via env var `ConnectionStrings__DefaultConne
 - Do add migrations for any entity change.
 - Don't put EF Core or DB access in Web. Don't query across users. Don't commit secrets or `appsettings` with real credentials.
 - Don't add implementations to `Common`. Don't hand-edit generated migration designer/snapshot files.
+
+## Configuration, secrets and local setup
+
+Non-secret placeholders live in `appsettings.json` (API and Worker): `AzureOpenAI:*`, `Ingestion:*` (root folder default `C:\AiDocSearchData`, one subfolder per user + `_shared`), `DocumentIntelligence:*`.
+Secrets live in .NET user secrets (outside the repo, loaded in Development only). Dummy `REPLACE_ME_*` values were pre-created; the app detects them and refuses to call Azure (API search returns 503, Worker skips scans with a warning). Replace them:
+
+```powershell
+dotnet user-secrets set "AzureOpenAI:Endpoint" "https://<your-resource>.openai.azure.com/" --project AiDocSearch\AiDocSearch.API
+dotnet user-secrets set "AzureOpenAI:ApiKey" "<key>"  --project AiDocSearch\AiDocSearch.API       # or leave empty and use `az login` (DefaultAzureCredential)
+dotnet user-secrets set "AzureOpenAI:Endpoint" "https://<your-resource>.openai.azure.com/" --project AiDocSearch\AiDocSearch.WorkerService
+dotnet user-secrets set "AzureOpenAI:ApiKey" "<key>"  --project AiDocSearch\AiDocSearch.WorkerService
+dotnet user-secrets set "DocumentIntelligence:Endpoint" "https://<res>.cognitiveservices.azure.com/" --project AiDocSearch\AiDocSearch.WorkerService
+dotnet user-secrets set "DocumentIntelligence:ApiKey" "<key>" --project AiDocSearch\AiDocSearch.WorkerService
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<sql connection>" --project AiDocSearch\AiDocSearch.API   # optional override
+```
+Also set `AzureOpenAI:EmbeddingDeployment` / `ChatDeployment` in appsettings if your deployment names differ. Files: `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json` (API id `20990ee3-818a-45b9-ad08-42c5067e90e8`; Worker id `dotnet-AiDocSearch.WorkerService-cdeb88f0-d15e-46db-8046-b267e815f308`).
+
+EF tooling is a local tool (`AiDocSearch\.config\dotnet-tools.json`): `dotnet tool restore`, then run `dotnet ef ...` from `AiDocSearch\` with `--project AiDocSearch.Data --startup-project AiDocSearch.API`. Migrations were regenerated (InitialCreate); drop any older dev DB first (`dotnet ef database drop`).
+
+Database: LocalDB is SQL Server 2025 and supports `VECTOR`, but **not full-text** — the full-text index migration is a no-op there, so search is vector-only; the Aspire SQL 2025 container (`AppHost`) supports full-text (hybrid/RRF leg still to implement).
+
+Phase 3 API: `POST /api/search`, `GET /api/documents`. Dev auth: `X-User-Id` header (Development only, `DevHeaderAuthenticationHandler`); production will use Entra ID JWT. Web has a `/search` page with a dev user selector.

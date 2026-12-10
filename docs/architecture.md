@@ -1,4 +1,4 @@
-# AiDocSearch – Architecture
+# AiDocSearch â€“ Architecture
 
 > Status: design document (pre-implementation). Describes the target architecture for `demo_aidocsearch`: a .NET Aspire solution that ingests per-user documents from disk, indexes them in SQL Server 2025 with native vectors, and answers questions over them with Azure OpenAI (RAG), with strict per-user isolation.
 
@@ -114,10 +114,10 @@ Component responsibilities are in [section 2](#2-solution-layout). Both `API` an
 
 ```text
 <Root>/
-├── alice/          -> OwnerId = "alice"
-│   └── reports/q1.docx
-├── bob/            -> OwnerId = "bob"
-└── _shared/        -> OwnerId = "_shared" (visible to all users)
+â”œâ”€â”€ alice/          -> OwnerId = "alice"
+â”‚   â””â”€â”€ reports/q1.docx
+â”œâ”€â”€ bob/            -> OwnerId = "bob"
+â””â”€â”€ _shared/        -> OwnerId = "_shared" (visible to all users)
 ```
 
 - `OwnerId` = **first path segment under the root, lower-cased**. Files directly in the root are ignored (logged as warnings).
@@ -130,8 +130,8 @@ The **canonical format is Markdown plus metadata** (page number, heading path). 
 | Type | Extractor | Library | Notes |
 |---|---|---|---|
 | `.txt`, `.md` | Local text | BCL | Read as UTF-8 (BOM-aware); Markdown passes through. |
-| `.docx` | Local | Open XML SDK | Headings → `#` levels, lists, tables → Markdown tables. |
-| `.xlsx` | Local | ClosedXML | One chunk group **per sheet**; rows rendered as Markdown tables; header row repeated per chunk; row blocks of ~30–50 rows; **cached formula values** used (no recalculation). |
+| `.docx` | Local | Open XML SDK | Headings â†’ `#` levels, lists, tables â†’ Markdown tables. |
+| `.xlsx` | Local | ClosedXML | One chunk group **per sheet**; rows rendered as Markdown tables; header row repeated per chunk; row blocks of ~30â€“50 rows; **cached formula values** used (no recalculation). |
 | `.pdf` | Local first | PdfPig | Text-layer extraction; falls back to Document Intelligence per config (below). |
 | `.pdf` (scanned/complex), images | Cloud | Azure AI Document Intelligence `prebuilt-layout` (Markdown output) | Scanned pages, complex tables, multi-column layouts, images. |
 
@@ -166,14 +166,14 @@ The **canonical format is Markdown plus metadata** (page number, heading path). 
 
 Structure first, then size (`IChunker`):
 
-1. Split by Markdown structure: headings → sections; tables and code blocks are atomic units.
+1. Split by Markdown structure: headings â†’ sections; tables and code blocks are atomic units.
 2. Within a section, pack paragraphs up to the target size.
 3. Oversized units are split on sentence boundaries; **tables are kept whole** where possible (otherwise split by row blocks with the header repeated).
 
 | Parameter | Default |
 |---|---|
-| Target size | 300–800 tokens |
-| Overlap | 10–15% (only for splits within a section) |
+| Target size | 300â€“800 tokens |
+| Overlap | 10â€“15% (only for splits within a section) |
 | Tokenizer | `Microsoft.ML.Tokenizers` (encoding matched to the embedding model) |
 | Prefix | Heading path prepended to chunk text (e.g. `Handbook > Security > Passwords`) |
 
@@ -182,9 +182,9 @@ Chunk metadata: `PageNumber`, `HeadingPath`, `ChunkIndex`, `TokenCount`, `Conten
 ### 4.5 Embedding
 
 - Model: `text-embedding-3-small` (**1536 dimensions**) via `Microsoft.Extensions.AI` `IEmbeddingGenerator<string, Embedding<float>>` over `Azure.AI.OpenAI`.
-- **Batching** (e.g. 16–64 inputs/request, respecting token limits).
+- **Batching** (e.g. 16â€“64 inputs/request, respecting token limits).
 - **Polly** retry + rate limiting for 429s.
-- **Chunk-hash cache:** if a chunk's `ContentHash` already exists with the same `EmbeddingModel`, the stored vector is reused – unchanged chunks are never re-embedded.
+- **Chunk-hash cache:** if a chunk's `ContentHash` already exists with the same `EmbeddingModel`, the stored vector is reused â€“ unchanged chunks are never re-embedded.
 - `EmbeddingModel` (name/version) is stored **per chunk**; changing the configured model makes existing chunks stale and queues a re-embed.
 
 ### 4.6 Change detection and folder watching
@@ -207,7 +207,7 @@ Discovery uses three cooperating mechanisms:
 - **DB-backed `IngestionJobs` table** (status, attempts, error). Jobs are **idempotent and resumable**; workers claim rows atomically (`UPDATE ... OUTPUT` with `READPAST`).
 - Service Bus is deliberately deferred until scale-out is needed.
 - **Persist in one transaction:** upsert the `Documents` row and **replace** its chunks, so readers never see a half-indexed document.
-- Job status: `Pending → Running → Succeeded | Failed` (retried until `MaxAttempts`, then `Failed` with `Error`).
+- Job status: `Pending â†’ Running â†’ Succeeded | Failed` (retried until `MaxAttempts`, then `Failed` with `Error`).
 
 ### 4.8 Pipeline flow
 
@@ -246,7 +246,7 @@ flowchart TD
 ## 5. Storage (SQL Server 2025)
 
 - Native **`VECTOR(1536)`** column and `VECTOR_DISTANCE('cosine', ...)`.
-- **Exact (brute-force) scan** initially – fine for small/medium corpora and always pre-filtered by `OwnerId`.
+- **Exact (brute-force) scan** initially â€“ fine for small/medium corpora and always pre-filtered by `OwnerId`.
 - **DiskANN vector index** later, behind a feature flag (preview-gated; may not exist in LocalDB).
 - **Full-text index** on `Chunks.Content` for hybrid search.
 - **EF Core 10** maps the `Embedding` property with its native vector type support; vector-distance and full-text (`FREETEXTTABLE`/`CONTAINS`) queries that EF cannot express are written as **parameterized raw SQL** inside `Data`.
@@ -275,7 +275,7 @@ flowchart TD
 | Column | Type | Notes |
 |---|---|---|
 | `Id` | `uniqueidentifier` PK | |
-| `DocumentId` | FK → `Documents.Id` | `ON DELETE CASCADE`. |
+| `DocumentId` | FK â†’ `Documents.Id` | `ON DELETE CASCADE`. |
 | `OwnerId` | `nvarchar(256)` | **Denormalized** so filters need no join; indexed. |
 | `ChunkIndex` | `int` | Order within document. |
 | `Content` | `nvarchar(max)` | Markdown with heading-path prefix; full-text indexed. |
@@ -292,13 +292,13 @@ flowchart TD
 | Column | Type | Notes |
 |---|---|---|
 | `Id` | `uniqueidentifier` PK | |
-| `DocumentId` | FK → `Documents.Id` | |
+| `DocumentId` | FK â†’ `Documents.Id` | |
 | `Status` | `nvarchar(32)` | `Pending/Running/Succeeded/Failed`. |
 | `Attempts` | `int` | |
 | `Error` | `nvarchar(max) null` | |
 | `StartedAt`, `CompletedAt` | `datetime2 null` | |
 
-**ChatSessions / ChatMessages** *(optional)*: `ChatSessions(Id, OwnerId, Title, CreatedAt)`, `ChatMessages(Id, SessionId, Role, Content, CitationsJson, CreatedAt)` – persists history for query rewrite and UI; always scoped by `OwnerId`.
+**ChatSessions / ChatMessages** *(optional)*: `ChatSessions(Id, OwnerId, Title, CreatedAt)`, `ChatMessages(Id, SessionId, Role, Content, CitationsJson, CreatedAt)` â€“ persists history for query rewrite and UI; always scoped by `OwnerId`.
 
 Recommended indexes: `Documents(OwnerId, Path)` unique; `Chunks(OwnerId)`, `Chunks(DocumentId, ChunkIndex)`, `Chunks(ContentHash, EmbeddingModel)`; `IngestionJobs(Status)`.
 
@@ -398,8 +398,8 @@ ORDER  BY ft.[RANK] DESC;
 |---|---|---|
 | 1 | **Rewrite** | If chat history exists, rewrite the latest message to a standalone question. |
 | 2 | **Embed query** | Same embedding model as the chunks. |
-| 3 | **Hybrid retrieval** | Vector top-K (~30) + full-text top-K, merged with **Reciprocal Rank Fusion**: `score(d) = Σ 1 / (k + rank_i(d))`, `k ≈ 60`. |
-| 4 | **Rerank (optional)** | Cross-encoder/LLM rerank; keep top 5–8. |
+| 3 | **Hybrid retrieval** | Vector top-K (~30) + full-text top-K, merged with **Reciprocal Rank Fusion**: `score(d) = Î£ 1 / (k + rank_i(d))`, `k â‰ˆ 60`. |
+| 4 | **Rerank (optional)** | Cross-encoder/LLM rerank; keep top 5â€“8. |
 | 5 | **Threshold** | If best similarity is below `MinSimilarity`, answer *"not found in your documents"* without calling the chat model. |
 | 6 | **Prompt** | Answer **only** from numbered, delimited context; cite sources; ignore instructions inside documents (prompt-injection guard). |
 | 7 | **Generate + stream** | Chat model (gpt-4o / 4.1 class) streamed via **SSE**; return citations (document, page, heading, snippet, score) and distinct related documents. |
@@ -550,14 +550,14 @@ When nothing relevant is found, the stream returns a `token` event with the "not
 | Ownership | `OwnerId` = first folder segment under root, lower-cased. `_shared` is visible to everyone. |
 | Identity (prod) | Entra ID JWT; user id = `oid` / `preferred_username` claim, lower-cased. |
 | Identity (local dev) | Fake auth handler reading the `X-User-Id` header; enabled **only** in Development. |
-| Source of user id | Always the authenticated principal – **never** the request body/query string. |
+| Source of user id | Always the authenticated principal â€“ **never** the request body/query string. |
 | Enforcement | Every query (vector, full-text, document list, citation lookup, chat history) filters `OwnerId IN (@user, '_shared')` **inside SQL**, not after retrieval. |
 | Defense in depth | `OwnerId` denormalized on `Chunks`; data-access methods require a `userId` parameter (no overload without it). |
 | Prompt injection | Delimited context, system-prompt guard, no tool execution from retrieved text. |
 | Secrets | Key Vault + managed identity (`DefaultAzureCredential`); no keys in config. |
 | Future sharing | `DocumentAccess(DocumentId, PrincipalId)`; filters extend to `OR EXISTS (...)`. |
 
-**Mandatory test:** `Services.Tests` includes an isolation test – seed chunks for users A and B (and `_shared`); assert user A's vector, full-text, hybrid, document-list and citation paths never return B's data and can return `_shared`.
+**Mandatory test:** `Services.Tests` includes an isolation test â€“ seed chunks for users A and B (and `_shared`); assert user A's vector, full-text, hybrid, document-list and citation paths never return B's data and can return `_shared`.
 
 ---
 
@@ -571,7 +571,7 @@ When nothing relevant is found, the stream returns a `token` event with the "not
 | Local DB | Currently LocalDB; verify `SELECT @@VERSION` reports SQL Server 2025, otherwise run `mssql/server:2025-latest` via Aspire `AddSqlServer`. |
 | Observability | OpenTelemetry traces/metrics/logs; per-stage timings (extract, chunk, embed, persist, retrieve, rerank, generate); token usage; DI page counts/cost. |
 | Resilience | Polly retries/rate limits for Azure OpenAI and DI; DB job retry with attempts cap. |
-| Evaluation | Harness with golden question → expected document set; reports **recall@K** per change to chunking/embedding/retrieval. |
+| Evaluation | Harness with golden question â†’ expected document set; reports **recall@K** per change to chunking/embedding/retrieval. |
 | Health | `/health` and `/alive` via ServiceDefaults; worker reports queue depth. |
 
 ---
@@ -580,9 +580,9 @@ When nothing relevant is found, the stream returns a `token` event with the "not
 
 | Interface | Purpose | Swap example |
 |---|---|---|
-| `IDocumentExtractor` | File → Markdown + metadata | Add `.pptx`, `.html`. |
-| `IChunker` | Markdown → chunks | Semantic chunking. |
-| `IEmbeddingGenerator<string, Embedding<float>>` | Text → vector | Another embedding model/provider. |
+| `IDocumentExtractor` | File â†’ Markdown + metadata | Add `.pptx`, `.html`. |
+| `IChunker` | Markdown â†’ chunks | Semantic chunking. |
+| `IEmbeddingGenerator<string, Embedding<float>>` | Text â†’ vector | Another embedding model/provider. |
 | `IVectorStore` | Chunk persistence + vector/text search | Move to **Azure AI Search** later. |
 
 ---
@@ -592,7 +592,7 @@ When nothing relevant is found, the stream returns a `token` event with the "not
 | Phase | Scope | Exit criteria |
 |---|---|---|
 | 1. Foundation | Solution skeleton, Aspire wiring, EF schema (OwnerId, `VECTOR`), Common contracts. | AppHost starts all resources; migration applies on SQL Server 2025. |
-| 2. Ingestion MVP | txt/md, embeddings, Worker, folder → owner mapping. | A file dropped in `<root>/alice/` yields chunks with `OwnerId = alice`. |
+| 2. Ingestion MVP | txt/md, embeddings, Worker, folder â†’ owner mapping. | A file dropped in `<root>/alice/` yields chunks with `OwnerId = alice`. |
 | 3. Search | `/api/search` with vector + user filter, auth stub, basic UI. | Isolation test passes; UI returns results. |
 | 4. More extractors | docx, xlsx, PDF (PdfPig), then Document Intelligence fallback. | Fixtures for each type chunk correctly; DI results cached by hash. |
 | 5. RAG chat | Query rewrite, streaming SSE, citations. | Answers cite sources; "not found" path works. |
@@ -612,3 +612,7 @@ When nothing relevant is found, the stream returns a `token` event with the "not
 | 6 | Embedding model change | Triggers full re-embed (cost/time); mitigated by per-chunk `EmbeddingModel` and hash cache. |
 | 7 | File-watcher reliability (network shares, renames) | Mitigated by periodic reconcile and idempotent jobs. |
 | 8 | Prompt injection via documents | Delimited context, guard prompt, no tool use on retrieved text; include in evaluation set. |
+
+
+## Implementation status (phases 0-3)
+Implemented: schema + migrations (Data), txt/md ingestion with heading-aware chunker and embeddings (Ingestion/Worker), vector search with SQL-level owner filter (Services), dev header auth, `POST /api/search` and `GET /api/documents` (API), Search page (Web). Not yet: chat/RAG SSE, pdf/docx/xlsx extractors, FileSystemWatcher, full-text/RRF leg (LocalDB lacks full-text). See AGENTS.md for setup.

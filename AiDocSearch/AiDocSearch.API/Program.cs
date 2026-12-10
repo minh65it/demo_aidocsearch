@@ -1,6 +1,13 @@
+using AiDocSearch.API.Auth;
+using AiDocSearch.API.Endpoints;
 using AiDocSearch.API.Identity;
+using AiDocSearch.API.OpenApi;
+using AiDocSearch.Common.Options;
 using AiDocSearch.Data;
 using AiDocSearch.Data.Entities;
+using AiDocSearch.Ingestion.Embeddings;
+using AiDocSearch.Services.Search;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,17 +23,35 @@ namespace AiDocSearch.API
 
             builder.Services.AddDataServices(builder.Configuration);
 
-            builder.Services.AddAuthorization();
+            builder.Services.AddOptions<AzureOpenAIOptions>().BindConfiguration(AzureOpenAIOptions.SectionName);
+            builder.Services.AddOptions<IngestionOptions>().BindConfiguration(IngestionOptions.SectionName);
+            builder.Services.AddEmbeddingService();
+            builder.Services.AddSearchServices();
+
+            // Production will use Entra ID JWT bearer; until then Identity bearer tokens are the only non-dev scheme.
+            var apiSchemes = builder.Environment.IsDevelopment()
+                ? new[] { DevHeaderDefaults.Scheme, IdentityConstants.BearerScheme }
+                : [IdentityConstants.BearerScheme];
+            builder.Services.AddAuthorization(o => o.AddPolicy(DevHeaderDefaults.PolicyName, p =>
+                p.AddAuthenticationSchemes(apiSchemes).RequireAuthenticatedUser()));
             builder.Services.AddIdentityApiEndpoints<ApplicationUser>(options =>
                 {
                     options.SignIn.RequireConfirmedAccount = false;
                 })
                 .AddEntityFrameworkStores<ApplicationDbContext>();
             builder.Services.AddSingleton<IEmailSender<ApplicationUser>, NoOpEmailSender>();
+            if (builder.Environment.IsDevelopment())
+            {
+                builder.Services.AddAuthentication()
+                    .AddScheme<AuthenticationSchemeOptions, DevHeaderAuthenticationHandler>(DevHeaderDefaults.Scheme, null);
+            }
 
             builder.Services.AddControllers();
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-            builder.Services.AddOpenApi();
+            builder.Services.AddOpenApi(o =>
+            {
+                if (builder.Environment.IsDevelopment()) o.AddDocumentTransformer<DevUserIdSecurityTransformer>();
+            });
 
             var app = builder.Build();
 
@@ -52,6 +77,7 @@ namespace AiDocSearch.API
             app.MapGroup("/account").MapIdentityApi<ApplicationUser>();
 
             app.MapControllers();
+            app.MapSearchEndpoints();
 
             app.Run();
         }

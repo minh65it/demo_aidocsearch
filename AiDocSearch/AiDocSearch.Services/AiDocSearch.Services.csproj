@@ -1,5 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <ProjectReference Include="..\AiDocSearch.Data\AiDocSearch.Data.csproj" />
+    <ProjectReference Include="..\AiDocSearch.Common\AiDocSearch.Common.csproj" />
+    <ProjectReference Include="..\AiDocSearch.Ingestion\AiDocSearch.Ingestion.csproj" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

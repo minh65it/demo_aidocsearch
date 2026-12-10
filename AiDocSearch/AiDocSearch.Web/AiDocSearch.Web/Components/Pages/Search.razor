@@ -1,0 +1,56 @@
+@page "/search"
+@rendermode InteractiveServer
+@using AiDocSearch.Common.Search
+@using AiDocSearch.Web.Services
+@inject SearchApiClient Api
+
+<PageTitle>Search</PageTitle>
+<h1>Search</h1>
+
+<div class="mb-3 d-flex gap-2">
+    <select class="form-select w-auto" @bind="userId">
+        @foreach (var u in users) { <option value="@u">@u</option> }
+    </select>
+    <input class="form-control" placeholder="Ask about your documents..." @bind="query" @bind:event="oninput" @onkeydown="OnKey" />
+    <button class="btn btn-primary" @onclick="RunAsync" disabled="@busy">Search</button>
+</div>
+<p class="text-muted small">Development mode: the selected user is sent as the X-User-Id header.</p>
+
+@if (error is not null) { <div class="alert alert-warning">@error</div> }
+@if (response is not null)
+{
+    @if (response.Results.Count == 0) { <p>No matching results.</p> }
+    @foreach (var r in response.Results)
+    {
+        <div class="card mb-2"><div class="card-body">
+            <h6 class="card-title">@r.FileName @(r.HeadingPath is null ? "" : $"› {r.HeadingPath}") <span class="badge bg-secondary">@r.Score.ToString("0.000")</span></h6>
+            <div class="small text-muted">@r.Path @(r.PageNumber is null ? "" : $"(p.{r.PageNumber})")</div>
+            <p class="mb-0">@r.Snippet</p>
+        </div></div>
+    }
+    @if (response.Documents.Count > 0)
+    {
+        <h5 class="mt-3">Related documents</h5>
+        <ul>@foreach (var d in response.Documents) { <li>@d.Path (@d.BestScore.ToString("0.000"))</li> }</ul>
+    }
+}
+
+@code {
+    private readonly string[] users = ["alice", "bob", "carol"];
+    private string userId = "alice";
+    private string query = "";
+    private bool busy;
+    private string? error;
+    private SearchResponse? response;
+
+    private async Task OnKey(KeyboardEventArgs e) { if (e.Key == "Enter") await RunAsync(); }
+
+    private async Task RunAsync()
+    {
+        if (string.IsNullOrWhiteSpace(query)) return;
+        busy = true; error = null;
+        try { (response, error) = await Api.SearchAsync(userId, query); }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+}
