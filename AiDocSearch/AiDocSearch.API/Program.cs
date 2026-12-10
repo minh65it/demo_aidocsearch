@@ -6,6 +6,7 @@ using AiDocSearch.Common.Options;
 using AiDocSearch.Data;
 using AiDocSearch.Data.Entities;
 using AiDocSearch.Ingestion.Embeddings;
+using AiDocSearch.Services.Chat;
 using AiDocSearch.Services.Search;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -27,6 +28,7 @@ namespace AiDocSearch.API
             builder.Services.AddOptions<IngestionOptions>().BindConfiguration(IngestionOptions.SectionName);
             builder.Services.AddEmbeddingService();
             builder.Services.AddSearchServices();
+            builder.Services.AddRagServices();
 
             // Production will use Entra ID JWT bearer; until then Identity bearer tokens are the only non-dev scheme.
             var apiSchemes = builder.Environment.IsDevelopment()
@@ -78,6 +80,7 @@ namespace AiDocSearch.API
 
             app.MapControllers();
             app.MapSearchEndpoints();
+            app.MapChatEndpoints();
 
             app.Run();
         }

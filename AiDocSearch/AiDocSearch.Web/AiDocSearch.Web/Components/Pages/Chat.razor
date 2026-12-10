@@ -1,0 +1,86 @@
+@page "/chat"
+@rendermode InteractiveServer
+@using AiDocSearch.Common.Chat
+@using AiDocSearch.Web.Services
+@inject ChatApiClient Api
+
+<PageTitle>Chat</PageTitle>
+<h1>Chat with your documents</h1>
+
+<div class="mb-3 d-flex gap-2">
+    <select class="form-select w-auto" @bind="userId">
+        @foreach (var u in users) { <option value="@u">@u</option> }
+    </select>
+    <input class="form-control" placeholder="Ask a question..." @bind="input" @bind:event="oninput" @onkeydown="OnKey" />
+    <button class="btn btn-primary" @onclick="SendAsync" disabled="@busy">Send</button>
+    <button class="btn btn-outline-secondary" @onclick="Clear" disabled="@busy">Clear</button>
+</div>
+<p class="text-muted small">Development mode: the selected user is sent as the X-User-Id header.</p>
+
+@foreach (var m in messages)
+{
+    <div class="card mb-2 @(m.Role == "user" ? "border-primary" : "")">
+        <div class="card-body">
+            <div class="small text-muted">@m.Role</div>
+            <div style="white-space: pre-wrap">@m.Text</div>
+            @if (m.Final is { Citations.Count: > 0 } f)
+            {
+                <hr />
+                <div class="small">
+                    @foreach (var c in f.Citations)
+                    {
+                        <details class="mb-1">
+                            <summary>[@c.Index] @c.FileName @(c.HeadingPath is null ? "" : $"› {c.HeadingPath}") @(c.PageNumber is null ? "" : $"(p.{c.PageNumber})") <span class="badge bg-secondary">@c.Score.ToString("0.000")</span></summary>
+                            <div class="text-muted">@c.Path</div>
+                            <div>@c.Snippet</div>
+                        </details>
+                    }
+                    @if (f.Documents.Count > 0)
+                    {
+                        <div class="mt-2"><strong>Related documents:</strong>
+                            @foreach (var d in f.Documents) { <span class="badge bg-light text-dark border me-1" title="@d.Path">@d.FileName</span> }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+@if (error is not null) { <div class="alert alert-warning">@error</div> }
+
+@code {
+    private sealed class Msg { public string Role = ""; public string Text = ""; public ChatResponse? Final; }
+
+    private readonly string[] users = ["alice", "bob", "carol"];
+    private readonly List<Msg> messages = [];
+    private string userId = "alice";
+    private string input = "";
+    private bool busy;
+    private string? error;
+
+    private async Task OnKey(KeyboardEventArgs e) { if (e.Key == "Enter") await SendAsync(); }
+    private void Clear() { messages.Clear(); error = null; }
+
+    private async Task SendAsync()
+    {
+        if (string.IsNullOrWhiteSpace(input) || busy) return;
+        var question = input.Trim();
+        var history = messages.Where(m => m.Role is "user" or "assistant").Select(m => new ChatTurn(m.Role, m.Text)).ToList();
+        messages.Add(new Msg { Role = "user", Text = question });
+        var answer = new Msg { Role = "assistant" };
+        messages.Add(answer);
+        input = ""; busy = true; error = null;
+        try
+        {
+            await foreach (var e in Api.StreamAsync(userId, new ChatRequest(question, history)))
+            {
+                if (e.Type == ChatStreamEvent.Token) answer.Text += e.Text;
+                else if (e.Type == ChatStreamEvent.FinalType) answer.Final = e.Final;
+                else if (e.Type == ChatStreamEvent.Error) error = e.Text;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; if (answer.Text.Length == 0) messages.Remove(answer); }
+    }
+}

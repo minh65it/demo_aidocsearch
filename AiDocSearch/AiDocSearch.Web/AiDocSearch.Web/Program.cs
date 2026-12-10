@@ -37,6 +37,8 @@ namespace AiDocSearch.Web
             builder.Services.AddTransient<BearerTokenHandler>();
             builder.Services.AddHttpClient<SearchApiClient>(client =>
                 client.BaseAddress = new Uri("https+http://aidocsearchapi"));
+            builder.Services.AddHttpClient<ChatApiClient>(client =>
+                client.BaseAddress = new Uri("https+http://aidocsearchapi"));
             builder.Services.AddHttpClient<AccountApiClient>(client =>
                     client.BaseAddress = new Uri("https+http://aidocsearchapi"))
                 .AddHttpMessageHandler<BearerTokenHandler>();

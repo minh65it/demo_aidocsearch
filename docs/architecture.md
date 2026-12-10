@@ -616,3 +616,7 @@ When nothing relevant is found, the stream returns a `token` event with the "not
 
 ## Implementation status (phases 0-3)
 Implemented: schema + migrations (Data), txt/md ingestion with heading-aware chunker and embeddings (Ingestion/Worker), vector search with SQL-level owner filter (Services), dev header auth, `POST /api/search` and `GET /api/documents` (API), Search page (Web). Phase 4 added docx/xlsx/pdf extractors and the Document Intelligence fallback (Never/Auto/Always, hash-keyed cache, page-count metric). Not yet: chat/RAG SSE, FileSystemWatcher, full-text/RRF leg (LocalDB lacks full-text). See AGENTS.md for setup.
+
+## Phase 5 status: RAG chat (done)
+
+`RagService` -> `ISearchService.RetrieveAsync` (owner-filtered SQL) -> threshold -> `PromptBuilder` (numbered, delimited sources; system rules: answer only from sources, cite [n], ignore instructions in sources) -> `IChatClient` streaming. API: `POST /api/chat` (SSE `token`/`final`/`error`), `POST /api/chat/complete`. Web: `/chat` page via typed `ChatApiClient`. Chat history is supplied by the client; persisted ChatSessions tables are deferred. Unverified: real Azure OpenAI calls.
