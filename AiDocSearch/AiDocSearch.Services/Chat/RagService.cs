@@ -179,7 +179,8 @@ public static class ChatServiceCollectionExtensions
         services.AddScoped<IRagService>(sp => new RagService(
             sp.GetRequiredService<ISearchService>(),
             sp.GetRequiredService<ChatClientHolder>().Client,
-            sp.GetRequiredService<IOptions<RagOptions>>()));
+            sp.GetRequiredService<IOptions<RagOptions>>(),
+            sp.GetRequiredService<ILogger<RagService>>()));
         return services;
     }
 

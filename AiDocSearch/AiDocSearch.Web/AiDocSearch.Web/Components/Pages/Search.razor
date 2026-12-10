@@ -8,13 +8,14 @@
 <h1>Search</h1>
 
 <div class="mb-3 d-flex gap-2">
-    <select class="form-select w-auto" @bind="userId">
+    <select class="form-select w-auto" aria-label="Document owner" @bind="userId" @bind:after="OwnerChanged" disabled="@busy">
+        <option value="">Select document owner</option>
         @foreach (var u in users) { <option value="@u">@u</option> }
     </select>
     <input class="form-control" placeholder="Ask about your documents..." @bind="query" @bind:event="oninput" @onkeydown="OnKey" />
-    <button class="btn btn-primary" @onclick="RunAsync" disabled="@busy">Search</button>
+    <button class="btn btn-primary" @onclick="RunAsync" disabled="@(busy || string.IsNullOrEmpty(userId))">Search</button>
 </div>
-<p class="text-muted small">Development mode: the selected user is sent as the X-User-Id header.</p>
+<p class="text-muted small">Search the selected owner's folder and _shared. Select bob to search bob/profile.txt.</p>
 
 @if (error is not null) { <div class="alert alert-warning">@error</div> }
 @if (response is not null)
@@ -38,11 +39,13 @@
 @code {
     // Dev-only user picker: the chosen id is sent as X-User-Id and is what the API isolates on.
     private readonly string[] users = ["alice", "bob", "carol"];
-    private string userId = "alice";
+    private string userId = "";
     private string query = "";
     private bool busy;
     private string? error;
     private SearchResponse? response;
+
+    private void OwnerChanged() { response = null; error = null; }
 
     // Enter runs the search.
     private async Task OnKey(KeyboardEventArgs e) { if (e.Key == "Enter") await RunAsync(); }
@@ -50,7 +53,7 @@
     // Runs the hybrid search for the selected user; failures are shown via the error field.
     private async Task RunAsync()
     {
-        if (string.IsNullOrWhiteSpace(query)) return;
+        if (string.IsNullOrWhiteSpace(query) || string.IsNullOrEmpty(userId) || busy) return;
         busy = true; error = null;
         try { (response, error) = await Api.SearchAsync(userId, query); }
         catch (Exception ex) { error = ex.Message; }

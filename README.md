@@ -33,3 +33,11 @@ The API applies migrations at startup in Development (or `Database:MigrateOnStar
 Done: phases 0-6 (schema, ingestion, search, extractors + Document Intelligence fallback, RAG chat with SSE, hybrid/RRF, watcher, Entra JWT, eval harness, telemetry). Unverified here: real Azure calls, full-text/hybrid on a full-text SQL, DiskANN, Entra tenant. Remaining: persisted chat sessions, document download endpoint, real reranker.
 
 Details: [AGENTS.md](AGENTS.md), [docs/architecture.md](docs/architecture.md).
+
+## Testing chat with local files
+
+Select a document owner on `/chat` or `/search`; the UI deliberately has no implicit owner. `bob/profile.txt` is private to `bob`, while files under `_shared` are visible to every owner. Chat lists the visible files and their ingestion status. Changing owner clears the conversation so history from another owner is not reused.
+
+For the sample files, select `bob` and ask `tell me about bob?` (source: `bob/profile.txt`). Ask `what is greetella?` with any owner selected (source: `_shared/Greetella implementation.md`). Citations show the file name and path; file downloads are not implemented yet.
+
+Aspire passes the same `DefaultConnection` database to both API and Worker. Standalone launches must also configure the same connection string in both processes. LocalDB data is separate from the Aspire SQL container; after switching to Aspire, let the worker scan and index the files there. Restart the app after code/configuration changes; the default RAG similarity threshold is `0.15`.

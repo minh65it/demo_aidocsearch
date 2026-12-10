@@ -22,6 +22,7 @@ builder.AddDotnetProject("AiDocSearchWeb", "../AiDocSearch.Web/AiDocSearch.Web/A
 
 // The worker starts after the API (which applies migrations in Development) so the schema exists before ingestion.
 builder.AddDotnetProject("AiDocSearchWorker", "../AiDocSearch.WorkerService/AiDocSearch.WorkerService.csproj")
+    .WithReference(db)
     .WithReference(api)
     .WaitFor(api);
 

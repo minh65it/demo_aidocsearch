@@ -619,6 +619,8 @@ Implemented: schema + migrations (Data), txt/md ingestion with heading-aware chu
 
 ## Phase 5 status: RAG chat (done)
 
+Local UI scope: chat/search require an explicit owner selection. Chat shows the caller's visible documents and indexing status using the typed documents API client; switching owners clears history. Both API and Worker receive the same database reference from Aspire. Data indexed in standalone LocalDB is separate from the Aspire container and is indexed again by the worker when running through Aspire.
+
 `RagService` -> `ISearchService.RetrieveAsync` (owner-filtered SQL) -> threshold -> `PromptBuilder` (numbered, delimited sources; system rules: answer only from sources, cite [n], ignore instructions in sources) -> `IChatClient` streaming. API: `POST /api/chat` (SSE `token`/`final`/`error`), `POST /api/chat/complete`. Web: `/chat` page via typed `ChatApiClient`. Chat history is supplied by the client; persisted ChatSessions tables are deferred. Unverified: real Azure OpenAI calls.
 
 ## Phase 6 status: hardening (done, partly unverified)
