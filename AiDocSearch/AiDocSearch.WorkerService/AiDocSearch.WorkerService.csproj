@@ -16,5 +16,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AiDocSearch.ServiceDefaults\AiDocSearch.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\AiDocSearch.Data\AiDocSearch.Data.csproj" />
+    <ProjectReference Include="..\AiDocSearch.Ingestion\AiDocSearch.Ingestion.csproj" />
+    <ProjectReference Include="..\AiDocSearch.Common\AiDocSearch.Common.csproj" />
   </ItemGroup>
 </Project>

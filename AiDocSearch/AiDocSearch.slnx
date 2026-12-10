@@ -3,6 +3,8 @@
   <Project Path="AiDocSearch.AppHost/AiDocSearch.AppHost.csproj" />
   <Project Path="AiDocSearch.Common/AiDocSearch.Common.csproj" />
   <Project Path="AiDocSearch.Data/AiDocSearch.Data.csproj" />
+  <Project Path="AiDocSearch.Ingestion.Tests/AiDocSearch.Ingestion.Tests.csproj" />
+  <Project Path="AiDocSearch.Ingestion/AiDocSearch.Ingestion.csproj" />
   <Project Path="AiDocSearch.ServiceDefaults/AiDocSearch.ServiceDefaults.csproj" />
   <Project Path="AiDocSearch.Services/AiDocSearch.Services.csproj" />
   <Project Path="AiDocSearch.Web/AiDocSearch.Web.Client/AiDocSearch.Web.Client.csproj" />
