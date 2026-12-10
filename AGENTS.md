@@ -105,3 +105,4 @@ EF tooling is a local tool (`AiDocSearch\.config\dotnet-tools.json`): `dotnet to
 Database: LocalDB is SQL Server 2025 and supports `VECTOR`, but **not full-text** — the full-text index migration is a no-op there, so search is vector-only; the Aspire SQL 2025 container (`AppHost`) supports full-text (hybrid/RRF leg still to implement).
 
 Phase 3 API: `POST /api/search`, `GET /api/documents`. Dev auth: `X-User-Id` header (Development only, `DevHeaderAuthenticationHandler`); production will use Entra ID JWT. Web has a `/search` page with a dev user selector.
+Migrations apply automatically when the API starts (always in Development; elsewhere set `Database:MigrateOnStartup=true`). The AppHost makes the Worker `WaitFor` the API, so it starts only after migrations ran. Manual `dotnet ef database update` is still available.
