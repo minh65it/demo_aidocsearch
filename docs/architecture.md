@@ -620,3 +620,7 @@ Implemented: schema + migrations (Data), txt/md ingestion with heading-aware chu
 ## Phase 5 status: RAG chat (done)
 
 `RagService` -> `ISearchService.RetrieveAsync` (owner-filtered SQL) -> threshold -> `PromptBuilder` (numbered, delimited sources; system rules: answer only from sources, cite [n], ignore instructions in sources) -> `IChatClient` streaming. API: `POST /api/chat` (SSE `token`/`final`/`error`), `POST /api/chat/complete`. Web: `/chat` page via typed `ChatApiClient`. Chat history is supplied by the client; persisted ChatSessions tables are deferred. Unverified: real Azure OpenAI calls.
+
+## Phase 6 status: hardening (done, partly unverified)
+
+Hybrid retrieval (vector top-K + FREETEXTTABLE top-K fused by RRF, owner filter in both SQL queries, vector-only fallback when no full-text index), optional reranker hook, debounced FileSystemWatcher + periodic reconcile in the Worker, Entra ID JWT for non-Development, optional DiskANN index flag, recall@K evaluation harness, OpenTelemetry meters/spans (AiDocSearch). See AGENTS.md for option names. Unverified: real Azure calls, full-text/hybrid on SQL with full-text, DiskANN, Entra tenant. Remaining: persisted chat sessions, document download endpoint, a real cross-encoder reranker.

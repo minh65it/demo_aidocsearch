@@ -13,7 +13,7 @@ AiDocSearch ingests `.txt`, `.md`, `.pdf`, `.docx`, `.xlsx` files from a root fo
 
 ## Solution layout
 
-Solution: `AiDocSearch\AiDocSearch.slnx` (.NET 10, Aspire). Status: *current* = exists on disk; *planned* = in the design doc only.
+Solution: `AiDocSearch\AiDocSearch.slnx` (.NET 10, Aspire). All projects below exist on disk.
 
 | Project | Responsibility |
 |---|---|
@@ -21,7 +21,7 @@ Solution: `AiDocSearch\AiDocSearch.slnx` (.NET 10, Aspire). Status: *current* = 
 | `AiDocSearch.ServiceDefaults` | OpenTelemetry, health checks (`/health`), service discovery, HTTP resilience. |
 | `AiDocSearch.Common` | DTOs, contracts, options classes only. No implementations or heavy dependencies. |
 | `AiDocSearch.Data` | EF Core `ApplicationDbContext`, entities/models, migrations, `AddDataServices` DI extension, connection/DB settings, design-time factory. |
-| `AiDocSearch.Services` | Query side: search, RAG orchestration, rank fusion, prompt building (currently a stub). |
+| `AiDocSearch.Services` | Query side: search, RAG orchestration, hybrid retrieval (vector + full-text, RRF), optional reranker, RAG (RagService, PromptBuilder), RecallEvaluator. |
 | `AiDocSearch.Ingestion` | `IDocumentExtractor` (txt, md, docx via OpenXML, xlsx via ClosedXML, pdf via PdfPig with Azure AI Document Intelligence fallback), Markdown chunker, tokenizer, embedding service (`AddEmbeddingService`). |
 | `AiDocSearch.WorkerService` | Hosts the ingestion pipeline: folder scan/watch, job processing. |
 | `AiDocSearch.API` | ASP.NET Core API: Identity (`/account`), search, chat (SSE), documents. References Data. |
@@ -110,3 +110,12 @@ Migrations apply automatically when the API starts (always in Development; elsew
 Phase 4 extractors: `DocumentIntelligence:Mode` = `Never|Auto|Always` (default Auto: fall back to Document Intelligence when most PDF pages have little text or look table-heavy). Results are cached by content hash (`DocumentIntelligence:CacheFolder`, default temp), pages are counted in the `aidocsearch.docintel.pages` metric, and DI is skipped with a warning when the endpoint/key is a placeholder (REPLACE_ME_*) or empty; empty ApiKey uses DefaultAzureCredential.
 
 Phase 5 (RAG chat): `POST /api/chat` streams SSE (events `token` then `final` with answer, citations, related documents; `error` on failure; 503 if Azure OpenAI is a placeholder). `POST /api/chat/complete` is the non-streaming variant. `RagService` (Services) rewrites follow-ups from history, retrieves via `ISearchService.RetrieveAsync` (owner filter in SQL), drops hits under `Rag:MinScore` (answers "I couldn't find this in your documents." without calling the LLM), builds a numbered `<source>` prompt, and streams via `IChatClient`. Options: `Rag:TopK/MinScore/MaxHistoryTurns/RewriteQuery/MaxContextChars`. History is sent by the client (no chat tables). Web page `/chat` uses `ChatApiClient` (SSE).
+
+Phase 6 (hardening), all behind options:
+- Hybrid retrieval: Search:HybridEnabled (default true), VectorTopK, FullTextTopK, RrfK, RerankEnabled (off; TermOverlapReranker). Full-text leg is FREETEXTTABLE with the same SQL owner filter; it is skipped automatically (vector-only) when sys.fulltext_indexes has no index on Chunks (LocalDB). Full-text-only hits get score = min score so they pass the RAG threshold.
+- Worker: FileSystemWatcher (Ingestion:WatchEnabled, WatchDebounceSeconds) triggers a debounced rescan; the periodic scan (ScanIntervalSeconds) remains the reconcile. Deleted files are soft-deleted (chunks removed); modified or re-added files are re-indexed by content hash.
+- Auth: Development uses X-User-Id (or Identity bearer). Other environments use Entra ID JWT (Authentication:Entra:Authority, Authentication:Entra:Audience); user id = oid else preferred_username, lower-cased, set as NameIdentifier. The app refuses to start outside Development without these.
+- Database:CreateVectorIndex=true tries to create a DiskANN vector index after migrations (needs SQL build with vector index support; failure is logged, exact search is used).
+- Evaluation: RecallEvaluator + AiDocSearch.Services.Tests\golden.json (question -> expected files, recall@K; offline with fakes).
+- Telemetry: meter/source AiDocSearch (registered in ServiceDefaults): idocsearch.stage.duration (stages incl. search.vector, search.fulltext, chat.retrieve/generate), idocsearch.embedding.tokens, idocsearch.chat.tokens, idocsearch.docintel.pages.
+- Not verified: real Azure OpenAI / Document Intelligence calls, full-text and hybrid on a real full-text SQL (only the Aspire SQL 2025 container, never run here), DiskANN, Entra JWT against a real tenant.

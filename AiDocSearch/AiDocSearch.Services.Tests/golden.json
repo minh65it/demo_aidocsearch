@@ -1,0 +1,5 @@
+[
+  { "question": "How many vacation days do employees get?", "expectedFiles": ["hr-policy.md"] },
+  { "question": "What is the VPN setup procedure?", "expectedFiles": ["it-guide.md"] },
+  { "question": "Who approves travel expenses?", "expectedFiles": ["finance.md"] }
+]

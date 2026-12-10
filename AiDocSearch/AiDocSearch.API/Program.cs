@@ -30,10 +30,10 @@ namespace AiDocSearch.API
             builder.Services.AddSearchServices();
             builder.Services.AddRagServices();
 
-            // Production will use Entra ID JWT bearer; until then Identity bearer tokens are the only non-dev scheme.
+            // Development: X-User-Id header or Identity bearer. Other environments: Entra ID JWT (or Identity bearer).
             var apiSchemes = builder.Environment.IsDevelopment()
                 ? new[] { DevHeaderDefaults.Scheme, IdentityConstants.BearerScheme }
-                : [IdentityConstants.BearerScheme];
+                : [IdentityConstants.BearerScheme, EntraJwtDefaults.Scheme];
             builder.Services.AddAuthorization(o => o.AddPolicy(DevHeaderDefaults.PolicyName, p =>
                 p.AddAuthenticationSchemes(apiSchemes).RequireAuthenticatedUser()));
             builder.Services.AddIdentityApiEndpoints<ApplicationUser>(options =>
@@ -47,6 +47,8 @@ namespace AiDocSearch.API
                 builder.Services.AddAuthentication()
                     .AddScheme<AuthenticationSchemeOptions, DevHeaderAuthenticationHandler>(DevHeaderDefaults.Scheme, null);
             }
+
+            if (!builder.Environment.IsDevelopment()) builder.Services.AddEntraJwt(builder.Configuration);
 
             builder.Services.AddControllers();
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi

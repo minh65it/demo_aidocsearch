@@ -23,9 +23,14 @@ public class IngestionWorker(
 {
     private const int LockedFileRetries = 3;
 
+    private readonly SemaphoreSlim _changed = new(0, 1);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var interval = TimeSpan.FromSeconds(Math.Max(5, options.Value.ScanIntervalSeconds));
+        var debounce = TimeSpan.FromSeconds(Math.Max(0, options.Value.WatchDebounceSeconds));
+        using var watcher = StartWatcher();
+
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -41,11 +46,41 @@ public class IngestionWorker(
                 logger.LogError(ex, "Ingestion scan failed");
             }
 
-            try { await Task.Delay(interval, stoppingToken); }
+            try
+            {
+                // Wake on a file event or after the reconcile interval, whichever comes first.
+                if (await _changed.WaitAsync(interval, stoppingToken))
+                {
+                    // Debounce: keep waiting while more events arrive (editors fire bursts of events).
+                    while (await _changed.WaitAsync(debounce, stoppingToken)) { }
+                    logger.LogDebug("File change detected; rescanning");
+                }
+            }
             catch (OperationCanceledException) { break; }
         }
     }
 
+    private FileSystemWatcher? StartWatcher()
+    {
+        var root = options.Value.RootFolder;
+        if (!options.Value.WatchEnabled || string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return null;
+        try
+        {
+            var w = new FileSystemWatcher(root) { IncludeSubdirectories = true, EnableRaisingEvents = false,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size };
+            void Signal(object? s, EventArgs e) { try { _changed.Release(); } catch (SemaphoreFullException) { } }
+            w.Created += Signal; w.Changed += Signal; w.Deleted += Signal; w.Renamed += Signal;
+            w.Error += (_, e) => { logger.LogWarning(e.GetException(), "File watcher error; relying on periodic rescan"); Signal(null, EventArgs.Empty); };
+            w.EnableRaisingEvents = true;
+            logger.LogInformation("Watching {Root} for changes (debounce {Debounce}s)", root, options.Value.WatchDebounceSeconds);
+            return w;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not start file watcher; relying on periodic rescan");
+            return null;
+        }
+    }
     internal async Task ScanOnceAsync(CancellationToken ct)
     {
         var root = options.Value.RootFolder;
