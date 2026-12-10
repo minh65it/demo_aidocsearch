@@ -49,8 +49,10 @@
 @if (error is not null) { <div class="alert alert-warning">@error</div> }
 
 @code {
+    // One chat bubble; Final carries citations once the stream completes.
     private sealed class Msg { public string Role = ""; public string Text = ""; public ChatResponse? Final; }
 
+    // Dev-only user picker: the chosen id is sent as X-User-Id and is what the API isolates on.
     private readonly string[] users = ["alice", "bob", "carol"];
     private readonly List<Msg> messages = [];
     private string userId = "alice";
@@ -58,9 +60,12 @@
     private bool busy;
     private string? error;
 
+    // Enter sends the message; Clear resets the conversation.
     private async Task OnKey(KeyboardEventArgs e) { if (e.Key == "Enter") await SendAsync(); }
     private void Clear() { messages.Clear(); error = null; }
 
+    // Sends the question with prior turns as history, appends streamed tokens to the assistant bubble and
+    // stores the final citations; an empty answer bubble is removed.
     private async Task SendAsync()
     {
         if (string.IsNullOrWhiteSpace(input) || busy) return;

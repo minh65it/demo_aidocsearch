@@ -36,6 +36,7 @@
 }
 
 @code {
+    // Dev-only user picker: the chosen id is sent as X-User-Id and is what the API isolates on.
     private readonly string[] users = ["alice", "bob", "carol"];
     private string userId = "alice";
     private string query = "";
@@ -43,8 +44,10 @@
     private string? error;
     private SearchResponse? response;
 
+    // Enter runs the search.
     private async Task OnKey(KeyboardEventArgs e) { if (e.Key == "Enter") await RunAsync(); }
 
+    // Runs the hybrid search for the selected user; failures are shown via the error field.
     private async Task RunAsync()
     {
         if (string.IsNullOrWhiteSpace(query)) return;

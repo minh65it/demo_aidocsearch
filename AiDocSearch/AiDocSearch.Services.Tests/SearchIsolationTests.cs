@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AiDocSearch.Services.Tests;
 
+/// <summary>Tests that the generated search SQL applies the owner filter.</summary>
 public class SearchQueryBuilderTests
 {
     [Fact]
@@ -26,6 +27,7 @@ public class SearchQueryBuilderTests
 // Runs against a real SQL Server 2025 / LocalDB database (needs the VECTOR type). Set
 // AIDOCSEARCH_TEST_CONNECTION to override the connection string. When the server is unavailable the test
 // returns early (xUnit v2 has no runtime skip) and reports that on the console.
+/// <summary>Real-SQL tests proving user A cannot retrieve user B's chunks while _shared is visible to all.</summary>
 public class SearchIsolationTests
 {
     private const int Dims = 1536;

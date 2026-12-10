@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AiDocSearch.Data.Models.Configurations;
 
+/// <summary>Mapping for <see cref="Document"/>: unique (OwnerId, Path) so a file is one row per owner; enum stored as string.</summary>
 internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
 {
+    /// <summary>Configures lengths, required columns and indexes (OwnerId is indexed because every query filters on it).</summary>
     public void Configure(EntityTypeBuilder<Document> b)
     {
         b.Property(x => x.OwnerId).HasMaxLength(256).IsRequired();
@@ -20,8 +22,10 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
     }
 }
 
+/// <summary>Mapping for <see cref="Chunk"/>: native SQL Server 2025 vector(1536) embedding column, cascade delete with its document.</summary>
 internal sealed class ChunkConfiguration : IEntityTypeConfiguration<Chunk>
 {
+    /// <summary>Configures columns and indexes; the vector dimension must match AzureOpenAIOptions.EmbeddingDimensions.</summary>
     public void Configure(EntityTypeBuilder<Chunk> b)
     {
         b.Property(x => x.OwnerId).HasMaxLength(256).IsRequired();
@@ -37,8 +41,10 @@ internal sealed class ChunkConfiguration : IEntityTypeConfiguration<Chunk>
     }
 }
 
+/// <summary>Mapping for <see cref="IngestionJob"/>: status stored as string, cascade delete with its document.</summary>
 internal sealed class IngestionJobConfiguration : IEntityTypeConfiguration<IngestionJob>
 {
+    /// <summary>Configures the job columns and the document relationship.</summary>
     public void Configure(EntityTypeBuilder<IngestionJob> b)
     {
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);

@@ -4,6 +4,7 @@ using AiDocSearch.Services.Search;
 
 namespace AiDocSearch.Services.Tests;
 
+/// <summary>Retrieval quality tests (recall) over a small fake corpus.</summary>
 public class RetrievalTests
 {
     [Fact]

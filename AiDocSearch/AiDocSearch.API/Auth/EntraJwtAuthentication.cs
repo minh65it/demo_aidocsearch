@@ -7,8 +7,14 @@ namespace AiDocSearch.API.Auth;
 // Config: Authentication:Entra:Authority (e.g. https://login.microsoftonline.com/<tenant>/v2.0) and Authentication:Entra:Audience.
 public static class EntraJwtDefaults
 {
+    /// <summary>Authentication scheme name.</summary>
     public const string Scheme = "EntraJwt";
 
+    /// <summary>
+    /// Registers the Entra JWT bearer scheme; throws at startup if Authority/Audience are missing. After token validation the
+    /// oid (or preferred_username) claim is copied into a lower-cased NameIdentifier claim, which becomes the OwnerId;
+    /// tokens without either claim are rejected. MapInboundClaims is off so raw claim names are used.
+    /// </summary>
     public static IServiceCollection AddEntraJwt(this IServiceCollection services, IConfiguration config)
     {
         var authority = config["Authentication:Entra:Authority"];

@@ -20,6 +20,10 @@ public sealed class DocumentIntelligenceService : IPdfLayoutAnalyzer
     private readonly ResiliencePipeline _retry;
     private readonly string _cacheFolder;
 
+    /// <summary>
+    /// Builds the client when settings are real (key, else DefaultAzureCredential); with placeholders no client is created
+    /// (<see cref="IsConfigured"/> false) and a warning explains that PDFs use local extraction only.
+    /// </summary>
     public DocumentIntelligenceService(IOptions<DocumentIntelligenceOptions> options, ILogger<DocumentIntelligenceService> logger)
     {
         _options = options.Value;
@@ -54,8 +58,14 @@ public sealed class DocumentIntelligenceService : IPdfLayoutAnalyzer
             .Build();
     }
 
+    /// <inheritdoc />
     public bool IsConfigured => _client is not null;
 
+    /// <summary>
+    /// Returns Markdown and page count for the PDF. The disk cache is keyed by the file's content hash (with a sidecar .pages file),
+    /// so unchanged files are never re-analyzed or re-billed; otherwise the file is analyzed with retries and the result cached.
+    /// </summary>
+    /// <param name="contentHash">SHA-256 of the file, used as the cache key.</param>
     public async Task<LayoutResult> AnalyzeAsync(string filePath, string contentHash, CancellationToken cancellationToken)
     {
         if (_client is null) throw new InvalidOperationException("Document Intelligence is not configured.");

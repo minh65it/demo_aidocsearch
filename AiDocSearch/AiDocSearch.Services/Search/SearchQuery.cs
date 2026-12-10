@@ -4,14 +4,21 @@ using Microsoft.Data.SqlTypes;
 
 namespace AiDocSearch.Services.Search;
 
+/// <summary>A parameterized SQL statement ready to run with SqlQueryRaw.</summary>
 public sealed record SearchQuery(string Sql, SqlParameter[] Parameters);
 
 // Builds the vector query. The owner filter is part of the SQL itself so rows of other users are never
 // returned from the database, regardless of what is done with the results afterwards.
+/// <summary>Builds the vector and full-text SQL; all user input goes through parameters.</summary>
 public static class SearchQueryBuilder
 {
+    /// <summary>Per-user isolation predicate shared by both queries: the caller's own rows plus the shared owner.</summary>
     public const string OwnerFilter = "c.OwnerId IN (@userId, @sharedId)";
 
+    /// <summary>
+    /// Cosine-similarity vector search (score = 1 - cosine distance) over live documents only. The owner filter and min-score
+    /// cutoff are in the WHERE clause; top is clamped to 1..100 and the user id is trimmed and lower-cased to match OwnerId.
+    /// </summary>
     public static SearchQuery Build(string userId, float[] queryVector, int top, double minScore)
     {
         const string sql = $"""
@@ -38,6 +45,7 @@ public static class SearchQueryBuilder
     }
 
     // Full-text leg. FREETEXTTABLE without top_n so the owner filter is applied to every match, then TOP by rank.
+    /// <summary>Full-text search; Score is a placeholder 0 because ranking comes from the full-text RANK order and later RRF.</summary>
     public static SearchQuery BuildFullText(string userId, string queryText, int top)
     {
         const string sql = $"""
@@ -61,5 +69,6 @@ public static class SearchQueryBuilder
         ]);
     }
 
+    /// <summary>Counts full-text indexes on Chunks; zero (e.g. LocalDB or not installed) triggers the vector-only fallback.</summary>
     public const string FullTextAvailableSql =
         "SELECT CAST(COUNT(*) AS int) AS Value FROM sys.fulltext_indexes WHERE object_id = OBJECT_ID('dbo.Chunks')";}

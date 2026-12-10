@@ -2,8 +2,10 @@ using AiDocSearch.Ingestion.Chunking;
 
 namespace AiDocSearch.Ingestion.Pipeline;
 
+/// <summary>Decides what work re-ingestion can skip, based on hashes.</summary>
 public static class ChangeDetection
 {
+    /// <summary>True when the stored document is live and its file hash equals the new one, so the file can be skipped entirely. A soft-deleted row is never "unchanged" (it must be revived).</summary>
     public static bool IsUnchanged(string? existingHash, bool existingIsDeleted, string newHash)
         => existingHash is not null && !existingIsDeleted && string.Equals(existingHash, newHash, StringComparison.OrdinalIgnoreCase);
 

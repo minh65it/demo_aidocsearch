@@ -7,6 +7,7 @@ namespace AiDocSearch.API.OpenApi;
 // Adds the X-User-Id header as an API-key security scheme so Swagger UI shows an "Authorize" button (dev only).
 internal sealed class DevUserIdSecurityTransformer : IOpenApiDocumentTransformer
 {
+    /// <summary>Registers the X-User-Id API-key scheme in the document and applies it as a global security requirement.</summary>
     public Task TransformAsync(OpenApiDocument document, OpenApiDocumentTransformerContext context, CancellationToken cancellationToken)
     {
         document.Components ??= new OpenApiComponents();

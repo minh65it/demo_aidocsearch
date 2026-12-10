@@ -18,16 +18,22 @@ using ChatResponse = AiDocSearch.Common.Chat.ChatResponse;
 
 namespace AiDocSearch.Services.Chat;
 
+/// <summary>Output of retrieval: the question, the qualifying hits and the ready-to-send prompt messages.</summary>
 // Retrieval result handed from the (eager) retrieval step to the (streamed) generation step.
 public sealed record RagContext(string Question, IReadOnlyList<ChunkHit> Hits, IReadOnlyList<ChatMessage> Messages);
 
+/// <summary>Retrieval-augmented chat. Every method takes the user id from the authenticated caller, never from the request.</summary>
 public interface IRagService
 {
+    /// <summary>Rewrites the question if needed, retrieves owner-filtered chunks and builds the prompt. Run before streaming so config/validation errors surface as normal HTTP errors.</summary>
     Task<RagContext> RetrieveAsync(string userId, ChatRequest request, CancellationToken ct);
+    /// <summary>Streams "token" events then one "final" event with the answer, citations and related documents.</summary>
     IAsyncEnumerable<ChatStreamEvent> StreamAnswerAsync(RagContext context, CancellationToken ct);
+    /// <summary>Non-streaming variant: runs retrieval and generation and returns the final response.</summary>
     Task<ChatResponse> AnswerAsync(string userId, ChatRequest request, CancellationToken ct);
 }
 
+/// <summary>RAG implementation: retrieves via <see cref="ISearchService"/> and generates with an <see cref="IChatClient"/> (null when Azure OpenAI is not configured).</summary>
 public sealed partial class RagService(
     ISearchService search,
     IChatClient? chat,
@@ -35,9 +41,12 @@ public sealed partial class RagService(
 {
     private readonly RagOptions _options = options.Value;
 
+    /// <summary>Matches [n] citation markers in the answer.</summary>
     [GeneratedRegex(@"\[(\d{1,3})\]")]
     private static partial Regex CitationMarker();
 
+    /// <inheritdoc />
+    /// <remarks>Hits below MinScore are dropped here; if none remain the model is never called (see <see cref="StreamAnswerAsync"/>).</remarks>
     public async Task<RagContext> RetrieveAsync(string userId, ChatRequest request, CancellationToken ct)
     {
         if (chat is null) throw new AzureOpenAINotConfiguredException();
@@ -55,6 +64,8 @@ public sealed partial class RagService(
         return new RagContext(request.Message, qualifying, messages);
     }
 
+    /// <inheritdoc />
+    /// <remarks>With no qualifying hits it emits the not-found message without calling the model. Token usage is recorded as metrics.</remarks>
     public async IAsyncEnumerable<ChatStreamEvent> StreamAnswerAsync(RagContext context, [EnumeratorCancellation] CancellationToken ct)
     {
         if (context.Hits.Count == 0)
@@ -85,6 +96,7 @@ public sealed partial class RagService(
         yield return new ChatStreamEvent(ChatStreamEvent.FinalType, Final: BuildResponse(answer.ToString(), context.Hits));
     }
 
+    /// <inheritdoc />
     public async Task<ChatResponse> AnswerAsync(string userId, ChatRequest request, CancellationToken ct)
     {
         var context = await RetrieveAsync(userId, request, ct);
@@ -94,6 +106,7 @@ public sealed partial class RagService(
         return final ?? new ChatResponse(PromptBuilder.NotFoundMessage, [], []);
     }
 
+    /// <summary>Builds the final response from the full answer text and retrieved hits.</summary>
     // Keeps only the sources the answer actually cites ([n]); falls back to all retrieved sources.
     public static ChatResponse BuildResponse(string answer, IReadOnlyList<ChunkHit> hits)
     {
@@ -106,6 +119,7 @@ public sealed partial class RagService(
             SearchResults.RelatedDocuments(hits.Select(h => h.Item)));
     }
 
+    /// <summary>Returns a standalone query for retrieval; on any non-cancellation failure it falls back to the original message so chat still works.</summary>
     // Turns a follow-up like "and for 2024?" into a standalone search query using the chat history.
     private async Task<string> RewriteAsync(ChatRequest request, CancellationToken ct)
     {
@@ -131,6 +145,7 @@ public sealed partial class RagService(
         }
     }
 
+    /// <summary>Adds non-zero input/output token counts to the chat token metric.</summary>
     private static void RecordUsage(long input, long output)
     {
         if (input > 0) IngestionTelemetry.ChatTokens.Add(input, new KeyValuePair<string, object?>("direction", "input"));
@@ -138,9 +153,15 @@ public sealed partial class RagService(
     }
 }
 
+/// <summary>DI registration for RAG chat.</summary>
 public static class ChatServiceCollectionExtensions
 {
     // IChatClient is null when Azure OpenAI is a placeholder, so chat is skipped instead of calling Azure.
+    /// <summary>
+    /// Registers options and <see cref="IRagService"/>. DI fallback policy: reuse an already-registered IChatClient (e.g. a test fake),
+    /// else create the Azure one unless settings are placeholders (then the client is null and chat requests yield "not configured").
+    /// A holder wraps the nullable client because DI cannot register a null service.
+    /// </summary>
     public static IServiceCollection AddRagServices(this IServiceCollection services)
     {
         services.AddSingleton<ChatClientHolder>(sp =>
@@ -158,6 +179,7 @@ public static class ChatServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>Builds an Azure OpenAI chat client: API key if supplied, otherwise DefaultAzureCredential (managed identity / az login).</summary>
     public static IChatClient CreateChatClient(AzureOpenAIOptions o)
     {
         var endpoint = new Uri(o.Endpoint);
@@ -168,4 +190,5 @@ public static class ChatServiceCollectionExtensions
     }
 }
 
+/// <summary>Holds the possibly-null chat client (null = Azure OpenAI not configured).</summary>
 public sealed record ChatClientHolder(IChatClient? Client);

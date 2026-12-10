@@ -4,16 +4,20 @@ using DocumentFormat.OpenXml.Wordprocessing;
 
 namespace AiDocSearch.Ingestion.Extraction;
 
+/// <summary>Extracts .docx to Markdown: Title/Heading N styles become headings, list paragraphs become bullets, tables become Markdown tables.</summary>
 public sealed class DocxExtractor : IDocumentExtractor
 {
+    /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedExtensions { get; } = [".docx"];
 
+    /// <inheritdoc />
     public Task<string> ExtractAsync(string filePath, CancellationToken cancellationToken)
     {
         using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         return Task.FromResult(ExtractFromStream(stream));
     }
 
+    /// <summary>Converts a docx stream to normalized Markdown, walking body paragraphs and tables in document order.</summary>
     public static string ExtractFromStream(Stream stream)
     {
         using var doc = WordprocessingDocument.Open(stream, false);
@@ -32,9 +36,11 @@ public sealed class DocxExtractor : IDocumentExtractor
         return MarkdownNormalizer.Normalize(sb.ToString());
     }
 
+    /// <summary>Concatenated text runs of a paragraph.</summary>
     private static string ParagraphText(Paragraph p) =>
         string.Concat(p.Descendants<Text>().Select(t => t.Text));
 
+    /// <summary>Appends a paragraph as a heading, an indented bullet (numbering level controls indent) or plain text; empty paragraphs are skipped.</summary>
     private static void AppendParagraph(StringBuilder sb, Paragraph p)
     {
         var text = ParagraphText(p).Trim();
@@ -59,6 +65,7 @@ public sealed class DocxExtractor : IDocumentExtractor
         sb.Append(text).Append("\n\n");
     }
 
+    /// <summary>Maps a paragraph style id to a heading level (Title = 1, Heading1..6), or 0 for non-headings.</summary>
     private static int HeadingLevel(string style)
     {
         if (style.Equals("Title", StringComparison.OrdinalIgnoreCase)) return 1;
@@ -68,6 +75,7 @@ public sealed class DocxExtractor : IDocumentExtractor
         return 0;
     }
 
+    /// <summary>Appends a table as one Markdown table, treating the first row as the header; the table stays a single block for the chunker.</summary>
     private static void AppendTable(StringBuilder sb, Table table)
     {
         var rows = table.Elements<TableRow>()
@@ -78,14 +86,18 @@ public sealed class DocxExtractor : IDocumentExtractor
         sb.Append('\n');
     }
 
+    /// <summary>Cell text: its paragraphs joined by spaces.</summary>
     private static string Cell(TableCell c) =>
         string.Join(" ", c.Descendants<Paragraph>().Select(ParagraphText).Where(s => s.Length > 0));
 }
 
+/// <summary>Shared Markdown pipe-table writer used by the docx and xlsx extractors.</summary>
 public static class MarkdownTable
 {
+    /// <summary>Makes a cell safe for a single table row: flattens line breaks and escapes pipes.</summary>
     public static string Escape(string s) => s.Replace("\r", " ").Replace("\n", " ").Replace("|", "\\|").Trim();
 
+    /// <summary>Writes header, separator and rows; rows are padded or truncated to the header width so the table stays rectangular.</summary>
     public static void Append(StringBuilder sb, IReadOnlyList<string> header, IEnumerable<IReadOnlyList<string>> rows)
     {
         var width = header.Count;

@@ -5,8 +5,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace AiDocSearch.Ingestion;
 
+/// <summary>DI registration for the ingestion pipeline.</summary>
 public static class IngestionServiceCollectionExtensions
 {
+    /// <summary>
+    /// Registers all extractors (the router picks by file extension), the PDF layout analyzer, token counter, chunker and embedding service.
+    /// PdfExtractor is registered after the analyzer it depends on.
+    /// </summary>
     public static IServiceCollection AddIngestion(this IServiceCollection services)
     {
         services.AddSingleton<IDocumentExtractor, PlainTextExtractor>();

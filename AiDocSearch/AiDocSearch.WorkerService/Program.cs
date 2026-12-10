@@ -4,8 +4,10 @@ using AiDocSearch.Ingestion;
 
 namespace AiDocSearch.WorkerService;
 
+/// <summary>Worker host: registers options, data services, the ingestion pipeline and the <see cref="IngestionWorker"/>.</summary>
 public class Program
 {
+    /// <summary>Builds and runs the worker host.</summary>
     public static void Main(string[] args)
     {
         var builder = Host.CreateApplicationBuilder(args);

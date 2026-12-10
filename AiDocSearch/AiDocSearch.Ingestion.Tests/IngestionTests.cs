@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace AiDocSearch.Ingestion.Tests;
 
+/// <summary>Tests for heading-aware, token-bounded markdown chunking.</summary>
 public class ChunkerTests
 {
     private static MarkdownChunker Create(int min = 20, int max = 60, int overlap = 15) =>
@@ -64,6 +65,7 @@ public class ChunkerTests
     }
 }
 
+/// <summary>Tests for mapping file paths to owner ids (user folders, _shared).</summary>
 public class OwnerMapperTests
 {
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "root");
@@ -99,6 +101,7 @@ public class OwnerMapperTests
         Assert.Equal(expected, FileFilter.IsTemporary(Path.Combine(Root, "u", name)));
 }
 
+/// <summary>Tests for hash-based change detection and embedding reuse matching.</summary>
 public class ChangeDetectionTests
 {
     [Fact]
@@ -136,6 +139,7 @@ public class ChangeDetectionTests
     }
 }
 
+/// <summary>Tests for the embedding service using a fake generator.</summary>
 public class EmbeddingServiceTests
 {
     private sealed class FakeGenerator : IEmbeddingGenerator<string, Embedding<float>>

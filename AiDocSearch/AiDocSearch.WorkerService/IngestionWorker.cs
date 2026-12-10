@@ -12,6 +12,10 @@ using Microsoft.Extensions.Options;
 
 namespace AiDocSearch.WorkerService;
 
+/// <summary>
+/// Background service that keeps the database in sync with the document folders: a periodic full scan (reconcile) plus a
+/// debounced FileSystemWatcher trigger for fast updates. Ingestion is skipped entirely while Azure OpenAI is a placeholder.
+/// </summary>
 public class IngestionWorker(
     IServiceScopeFactory scopeFactory,
     DocumentExtractorRouter extractors,
@@ -21,10 +25,13 @@ public class IngestionWorker(
     IOptions<AzureOpenAIOptions> aiOptions,
     ILogger<IngestionWorker> logger) : BackgroundService
 {
+    /// <summary>Attempts to hash a file that another process has locked before giving up until the next scan.</summary>
     private const int LockedFileRetries = 3;
 
+    /// <summary>Binary-style signal (max count 1) set by watcher events; coalesces any number of events into one wake-up.</summary>
     private readonly SemaphoreSlim _changed = new(0, 1);
 
+    /// <summary>Scan loop: scan, then sleep until a file event or the reconcile interval. Errors in a scan are logged and never stop the worker.</summary>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var interval = TimeSpan.FromSeconds(Math.Max(5, options.Value.ScanIntervalSeconds));
@@ -60,6 +67,7 @@ public class IngestionWorker(
         }
     }
 
+    /// <summary>Starts a recursive watcher on the root that signals <c>_changed</c>; returns null (periodic scan only) if disabled, the root is missing, or setup fails.</summary>
     private FileSystemWatcher? StartWatcher()
     {
         var root = options.Value.RootFolder;
@@ -81,6 +89,10 @@ public class IngestionWorker(
             return null;
         }
     }
+    /// <summary>
+    /// One full pass: ingests every supported, non-temporary file under an owner folder (files directly in the root have no owner and are
+    /// ignored), then soft-deletes documents whose files vanished. A failing file is logged and does not abort the pass.
+    /// </summary>
     internal async Task ScanOnceAsync(CancellationToken ct)
     {
         var root = options.Value.RootFolder;
@@ -120,6 +132,7 @@ public class IngestionWorker(
         await SoftDeleteMissingAsync(seen, ct);
     }
 
+    /// <summary>Marks documents not seen in this scan as deleted (soft delete keeps the row and history) and removes their chunks immediately so they can no longer be retrieved.</summary>
     private async Task SoftDeleteMissingAsync(HashSet<(string Owner, string Path)> seen, CancellationToken ct)
     {
         using var scope = scopeFactory.CreateScope();
@@ -135,6 +148,12 @@ public class IngestionWorker(
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// Ingests one file. Skips it if the file hash matches an Indexed, live document (failed or soft-deleted rows are retried or revived).
+    /// Otherwise extracts, chunks, reuses embeddings of chunks whose content hash is unchanged (saving embedding cost), embeds only the
+    /// new chunks, and swaps chunks in one transaction so searches never see a half-indexed document. The document hash is stored only
+    /// after success, so a failure leaves it Failed and the file is retried on the next scan.
+    /// </summary>
     private async Task ProcessFileAsync(string file, string ownerId, string relativePath, CancellationToken ct)
     {
         var hash = await HashWithRetryAsync(file, ct);
@@ -232,6 +251,7 @@ public class IngestionWorker(
         }
     }
 
+    /// <summary>Hashes the file, retrying with a growing delay on IO errors (e.g. still being written); returns null if it stays locked.</summary>
     private static async Task<string?> HashWithRetryAsync(string file, CancellationToken ct)
     {
         for (var attempt = 1; attempt <= LockedFileRetries; attempt++)

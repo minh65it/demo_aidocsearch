@@ -6,11 +6,17 @@ using AiDocSearch.Common.Chat;
 
 namespace AiDocSearch.Web.Services;
 
+/// <summary>Typed client for POST /api/chat; yields SSE events as they arrive.</summary>
 // Development only: sends X-User-Id so the API's dev header authentication identifies the caller.
 public sealed class ChatApiClient(HttpClient http)
 {
+    /// <summary>camelCase JSON matching the API's SSE payloads.</summary>
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>
+    /// Streams "token" events then a "final" event (see ChatStreamEvent). HTTP errors are surfaced as a single "error" event instead of
+    /// an exception so the UI can display them. Headers-only read lets tokens flow before the response completes.
+    /// </summary>
     public async IAsyncEnumerable<ChatStreamEvent> StreamAsync(string userId, ChatRequest request, [EnumeratorCancellation] CancellationToken ct = default)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, "/api/chat") { Content = JsonContent.Create(request) };

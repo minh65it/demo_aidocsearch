@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace AiDocSearch.Ingestion.Chunking;
 
+/// <summary>Splits Markdown into heading-aware chunks sized by tokens.</summary>
 // Structure first (headings, tables, code fences, paragraphs), then size:
 // blocks are packed greedily into chunks of ~Min..Max tokens with block-level overlap.
 public sealed partial class MarkdownChunker : IChunker
@@ -12,14 +13,22 @@ public sealed partial class MarkdownChunker : IChunker
     private readonly ITokenCounter _tokens;
     private readonly IngestionOptions _options;
 
+    /// <summary>Creates the chunker with a token counter and the chunk size/overlap settings.</summary>
     public MarkdownChunker(ITokenCounter tokens, IOptions<IngestionOptions> options)
     {
         _tokens = tokens;
         _options = options.Value;
     }
 
+    /// <summary>An indivisible unit of text (paragraph, table, code fence or sentence) with the heading trail it sits under.</summary>
+    /// <param name="IsSectionStart">True for the first block after a heading; lets a chunk break at section boundaries.</param>
     private sealed record Block(string Text, string HeadingPath, int Tokens, bool IsSectionStart);
 
+    /// <summary>
+    /// Packs blocks into chunks. A section start closes the current chunk once it holds at least ChunkMinTokens (no overlap,
+    /// since the topic changes); otherwise a chunk closes when the next block would exceed ChunkMaxTokens, and trailing whole blocks
+    /// within the overlap budget are carried into the next chunk so context is not lost at the cut.
+    /// </summary>
     public IReadOnlyList<TextChunk> Chunk(string markdown)
     {
         var blocks = ParseBlocks(markdown);
@@ -65,6 +74,10 @@ public sealed partial class MarkdownChunker : IChunker
         return chunks;
     }
 
+    /// <summary>
+    /// Builds a chunk from blocks. The heading path of the first block is prepended to the content so the embedded text carries
+    /// its context; ContentHash covers that full text, so a heading change also invalidates reuse of the embedding.
+    /// </summary>
     private TextChunk BuildChunk(int index, List<Block> blocks)
     {
         var heading = blocks[0].HeadingPath;
@@ -73,6 +86,10 @@ public sealed partial class MarkdownChunker : IChunker
         return new TextChunk(index, content, heading.Length > 0 ? heading : null, _tokens.Count(content), Hashing.Sha256Hex(content));
     }
 
+    /// <summary>
+    /// Scans lines into blocks while tracking the heading stack (a heading drops same-or-deeper levels, so the path is "H1 &gt; H2 ...").
+    /// Fenced code and pipe tables are single blocks; blank lines end paragraphs.
+    /// </summary>
     private List<Block> ParseBlocks(string markdown)
     {
         var blocks = new List<Block>();
@@ -154,6 +171,7 @@ public sealed partial class MarkdownChunker : IChunker
         return blocks;
     }
 
+    /// <summary>Splits oversized prose at sentence ends, falling back to word boundaries for sentences still above the max token size.</summary>
     private IEnumerable<string> SplitSentences(string text)
     {
         foreach (var piece in SentenceRegex().Split(text).Where(s => s.Length > 0))
@@ -175,11 +193,14 @@ public sealed partial class MarkdownChunker : IChunker
         }
     }
 
+    /// <summary>Kind of block currently being accumulated.</summary>
     private enum BlockKind { None, Paragraph, Table, Code }
 
+    /// <summary>Matches ATX headings (# to ######); group 1 is the hashes, group 2 the title without trailing hashes.</summary>
     [GeneratedRegex(@"^(#{1,6})\s+(.*?)\s*#*\s*$")]
     private static partial Regex HeadingRegex();
 
+    /// <summary>Splits after sentence-ending punctuation followed by whitespace.</summary>
     [GeneratedRegex(@"(?<=[.!?])\s+")]
     private static partial Regex SentenceRegex();
 }

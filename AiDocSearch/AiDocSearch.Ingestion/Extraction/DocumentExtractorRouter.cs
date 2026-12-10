@@ -1,9 +1,11 @@
 ﻿namespace AiDocSearch.Ingestion.Extraction;
 
+/// <summary>Chooses the <see cref="IDocumentExtractor"/> for a file by its (case-insensitive) extension.</summary>
 public sealed class DocumentExtractorRouter
 {
     private readonly Dictionary<string, IDocumentExtractor> _byExtension = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Indexes extractors by supported extension; if two claim the same extension the later registration wins.</summary>
     public DocumentExtractorRouter(IEnumerable<IDocumentExtractor> extractors)
     {
         foreach (var extractor in extractors)
@@ -11,8 +13,10 @@ public sealed class DocumentExtractorRouter
                 _byExtension[ext] = extractor;
     }
 
+    /// <summary>True if an extractor is registered for the file's extension.</summary>
     public bool CanExtract(string filePath) => _byExtension.ContainsKey(Path.GetExtension(filePath));
 
+    /// <summary>Extracts Markdown using the matching extractor; throws <see cref="NotSupportedException"/> for unknown extensions.</summary>
     public Task<string> ExtractAsync(string filePath, CancellationToken cancellationToken)
     {
         var ext = Path.GetExtension(filePath);

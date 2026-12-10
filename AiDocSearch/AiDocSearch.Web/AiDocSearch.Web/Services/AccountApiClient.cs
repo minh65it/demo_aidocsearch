@@ -6,16 +6,21 @@ using Microsoft.AspNetCore.Authentication;
 
 namespace AiDocSearch.Web.Services;
 
+/// <summary>Outcome of an account call: success flag plus user-displayable error messages.</summary>
 public sealed record ApiResult(bool Succeeded, IReadOnlyList<string> Errors)
 {
+    /// <summary>Shared success instance.</summary>
     public static ApiResult Ok { get; } = new(true, []);
 }
 
+/// <summary>Outgoing-request handler that adds the Bearer token from the Web auth cookie, unless the request already has an Authorization header.</summary>
 // Attaches the access token stored in the Web auth cookie to outgoing API calls.
 internal sealed class BearerTokenHandler(IHttpContextAccessor httpContextAccessor) : DelegatingHandler
 {
+    /// <summary>Name under which the access token is stored in the authentication properties.</summary>
     public const string AccessTokenName = "access_token";
 
+    /// <summary>Reads the token from the current HttpContext (if any) and forwards the request.</summary>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.Headers.Authorization is null && httpContextAccessor.HttpContext is { } context)
@@ -36,6 +41,7 @@ public sealed class AccountApiClient(HttpClient http)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Logs in via /account/login; returns null for any failure (the API does not reveal why).</summary>
     public async Task<LoginResponse?> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
         using var response = await http.PostAsJsonAsync("account/login", request, JsonOptions, ct);
@@ -47,12 +53,14 @@ public sealed class AccountApiClient(HttpClient http)
         return await response.Content.ReadFromJsonAsync<LoginResponse>(JsonOptions, ct);
     }
 
+    /// <summary>Registers a user via /account/register.</summary>
     public async Task<ApiResult> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
     {
         using var response = await http.PostAsJsonAsync("account/register", request, JsonOptions, ct);
         return await ToResultAsync(response, ct);
     }
 
+    /// <summary>Gets the current user's info; an explicit <paramref name="accessToken"/> is used right after login, before the cookie exists. Returns null on failure.</summary>
     public async Task<UserInfoResponse?> GetUserInfoAsync(string? accessToken = null, CancellationToken ct = default)
     {
         using var message = new HttpRequestMessage(HttpMethod.Get, "account/manage/info");
@@ -70,12 +78,14 @@ public sealed class AccountApiClient(HttpClient http)
         return await response.Content.ReadFromJsonAsync<UserInfoResponse>(JsonOptions, ct);
     }
 
+    /// <summary>Updates email and/or password via /account/manage/info.</summary>
     public async Task<ApiResult> UpdateUserInfoAsync(UpdateUserInfoRequest request, CancellationToken ct = default)
     {
         using var response = await http.PostAsJsonAsync("account/manage/info", request, JsonOptions, ct);
         return await ToResultAsync(response, ct);
     }
 
+    /// <summary>Maps a response to <see cref="ApiResult"/>; for 400s it flattens the ASP.NET validation problem "errors" object into messages, otherwise a generic status message.</summary>
     private static async Task<ApiResult> ToResultAsync(HttpResponseMessage response, CancellationToken ct)
     {
         if (response.IsSuccessStatusCode)

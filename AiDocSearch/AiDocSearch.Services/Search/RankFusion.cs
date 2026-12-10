@@ -1,8 +1,16 @@
 namespace AiDocSearch.Services.Search;
 
+/// <summary>Merges ranked lists from different retrievers into one ranking.</summary>
 public static class RankFusion
 {
     // Reciprocal Rank Fusion: score(d) = sum over lists of 1 / (k + rank). Ranks are 1-based.
+    /// <summary>
+    /// RRF uses ranks only, so incomparable scores (cosine similarity vs full-text rank) can be combined; items found by several
+    /// lists rise. Ties are broken by id for deterministic output.
+    /// </summary>
+    /// <param name="rankedLists">Each list ordered best-first.</param>
+    /// <param name="k">Smoothing constant.</param>
+    /// <returns>Ids with fused scores, best first.</returns>
     public static IReadOnlyList<(long Id, double Score)> Fuse(IEnumerable<IReadOnlyList<long>> rankedLists, int k = 60)
     {
         var scores = new Dictionary<long, double>();
@@ -13,14 +21,17 @@ public static class RankFusion
     }
 }
 
+/// <summary>Optional second-stage reorder of fused candidates.</summary>
 public interface IReranker
 {
+    /// <summary>Returns the candidates reordered for the query.</summary>
     IReadOnlyList<ChunkHit> Rerank(string query, IReadOnlyList<ChunkHit> candidates);
 }
 
 // Simple reranker: boosts candidates by query-term overlap while keeping the fused order as tie-breaker.
 public sealed class TermOverlapReranker : IReranker
 {
+    /// <summary>Orders by the fraction of query terms (longer than 2 chars) contained in the chunk; the stable index keeps fused order on ties. Returns input unchanged if the query has no usable terms.</summary>
     public IReadOnlyList<ChunkHit> Rerank(string query, IReadOnlyList<ChunkHit> candidates)
     {
         var terms = query.ToLowerInvariant().Split([' ', '\t', '\n', ',', '.', '?', '!', ';', ':'], StringSplitOptions.RemoveEmptyEntries)

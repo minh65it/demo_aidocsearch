@@ -12,6 +12,7 @@ using UglyToad.PdfPig.Writer;
 
 namespace AiDocSearch.Ingestion.Tests;
 
+/// <summary>Tests for the per-format document extractors and the PDF fallback router.</summary>
 public sealed class ExtractorTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("extract").FullName;

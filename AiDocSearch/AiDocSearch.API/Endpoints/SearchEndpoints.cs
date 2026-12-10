@@ -7,8 +7,13 @@ using Microsoft.Extensions.Options;
 
 namespace AiDocSearch.API.Endpoints;
 
+/// <summary>Minimal-API search endpoints; every route requires authentication and scopes results to the caller.</summary>
 public static class SearchEndpoints
 {
+    /// <summary>
+    /// Maps POST /api/search (hybrid search) and GET /api/documents (caller's visible documents). The owner is taken from the
+    /// auth claim, never the request, and the SQL owner filter is applied in the service. Returns 503 when Azure OpenAI is not configured.
+    /// </summary>
     public static IEndpointRouteBuilder MapSearchEndpoints(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api").RequireAuthorization(DevHeaderDefaults.PolicyName);

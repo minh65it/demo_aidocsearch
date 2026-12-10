@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace AiDocSearch.Services.Tests;
 
+/// <summary>Tests for RAG orchestration: citations, score threshold, streaming and not-found behavior.</summary>
 public class RagServiceTests
 {
     private sealed class FakeSearch(params ChunkHit[] hits) : ISearchService

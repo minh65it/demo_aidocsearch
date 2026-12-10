@@ -14,8 +14,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AiDocSearch.API
 {
+    /// <summary>API host: wires data, AI/search/RAG services, authentication, Identity endpoints and the search/chat endpoints.</summary>
     public class Program
     {
+        /// <summary>
+        /// Builds and runs the API. In Development it applies EF migrations at startup and exposes OpenAPI/Swagger;
+        /// authentication is the dev X-User-Id header or Identity bearer tokens. Elsewhere it uses Entra ID JWT (or Identity bearer).
+        /// All search/chat endpoints require the "ApiUser" policy so the user id always comes from the auth claim.
+        /// </summary>
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
