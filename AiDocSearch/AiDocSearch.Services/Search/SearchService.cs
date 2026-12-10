@@ -69,6 +69,9 @@ public sealed class SearchService(
             vectorHits = Map(await db.Database.SqlQueryRaw<Row>(query.Sql, query.Parameters).ToListAsync(ct), 0);
         }
 
+        logger?.LogInformation("Vector search for {User}: {Count} candidates above {Min}; top scores [{Scores}]",
+            userId.Trim().ToLowerInvariant(), vectorHits.Count, minScore, string.Join(", ", vectorHits.Take(5).Select(h => h.Item.Score.ToString("0.000"))));
+
         if (!_opts.HybridEnabled || !await HasFullTextAsync(ct))
             return vectorHits.Take(top).ToList();
 
@@ -87,6 +90,7 @@ public sealed class SearchService(
             }
         }
 
+        logger?.LogInformation("Full-text leg returned {Count} candidates; fusing with {Vector} vector candidates (RRF)", textHits.Count, vectorHits.Count);
         // Full-text-only hits get the minimum score so they pass the RAG threshold; ranking comes from RRF.
         var byId = new Dictionary<long, ChunkHit>();
         foreach (var h in textHits) byId[h.Item.ChunkId] = h;

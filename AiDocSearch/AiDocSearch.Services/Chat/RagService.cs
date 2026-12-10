@@ -12,6 +12,7 @@ using Azure.AI.OpenAI;
 using Azure.Identity;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using ChatResponse = AiDocSearch.Common.Chat.ChatResponse;
@@ -37,7 +38,8 @@ public interface IRagService
 public sealed partial class RagService(
     ISearchService search,
     IChatClient? chat,
-    IOptions<RagOptions> options) : IRagService
+    IOptions<RagOptions> options,
+    Microsoft.Extensions.Logging.ILogger<RagService>? logger = null) : IRagService
 {
     private readonly RagOptions _options = options.Value;
 
@@ -60,6 +62,8 @@ public sealed partial class RagService(
             hits = await search.RetrieveAsync(userId, searchText, _options.TopK, _options.MinScore, ct);
 
         var qualifying = hits.Where(h => h.Item.Score >= _options.MinScore).ToList();
+        logger?.LogInformation("RAG retrieval for user {User}: query \"{Query}\", {Candidates} candidates, {Qualifying} above MinScore {Min}; top scores [{Scores}]",
+            userId, searchText, hits.Count, qualifying.Count, _options.MinScore, string.Join(", ", hits.Take(5).Select(h => h.Item.Score.ToString("0.000"))));
         var messages = PromptBuilder.BuildMessages(request.Message, request.History, qualifying, _options.MaxHistoryTurns, _options.MaxContextChars);
         return new RagContext(request.Message, qualifying, messages);
     }

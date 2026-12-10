@@ -40,6 +40,17 @@ public class RagServiceTests
     private static RagService Create(FakeSearch s, FakeChat c) => new(s, c, Options.Create(new RagOptions { MinScore = 0.5 }));
 
     [Fact]
+    public async Task Default_threshold_accepts_typical_short_query_score()
+    {
+        // Regression: "what is greetella?" scored ~0.26 against the right document; the old 0.3 default dropped it.
+        var chat = new FakeChat("Greetella is a product [1].");
+        var rag = new RagService(new FakeSearch(Hit(1, "g.md", "Greetella is...", 0.257)), chat, Options.Create(new RagOptions()));
+        var r = await rag.AnswerAsync("alice", new ChatRequest("what is greetella?"), default);
+        Assert.NotEqual(PromptBuilder.NotFoundMessage, r.Answer);
+        Assert.Single(r.Citations);
+    }
+
+    [Fact]
     public async Task No_hits_returns_not_found_without_calling_llm()
     {
         var chat = new FakeChat("x");

@@ -9,7 +9,7 @@ public class RagOptions
     /// <summary>Maximum chunks retrieved as context for an answer.</summary>
     public int TopK { get; set; } = 8;
     // Chunks scoring below this cosine similarity are dropped; if none remain the model is not called.
-    public double MinScore { get; set; } = 0.3;
+    public double MinScore { get; set; } = 0.15;
     /// <summary>Number of most recent history turns kept in the prompt.</summary>
     public int MaxHistoryTurns { get; set; } = 6;
     /// <summary>Rewrite follow-up questions into standalone search queries using the history.</summary>

@@ -1,7 +1,7 @@
-﻿namespace AiDocSearch.Common.Search;
+namespace AiDocSearch.Common.Search;
 
 /// <summary>Search request; the user id is deliberately absent (taken from the auth claim). MinScore is a cosine-similarity cutoff.</summary>
-public record SearchRequest(string Query, int Top = 10, double MinScore = 0.3);
+public record SearchRequest(string Query, int Top = 10, double MinScore = 0.15);
 
 /// <summary>One matching chunk with its location (document, heading path, page) and a display snippet.</summary>
 public record SearchResultItem(
